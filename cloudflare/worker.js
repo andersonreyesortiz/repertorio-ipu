@@ -1,7 +1,10 @@
 // Worker de Cloudflare para los atriles de Repertorio IPU.
 // Sirve los archivos del bucket R2 a cualquiera (GET) y solo deja subir o borrar
 // (PUT/DELETE) a quien la base de datos de Supabase reconozca como "editor".
-// Necesita: binding R2 llamado ATRILES y variables SUPABASE_URL y SUPABASE_KEY (la clave publishable).
+// Necesita: binding R2 llamado ATRILES. SUPABASE_URL y SUPABASE_KEY (la clave publishable, que es pública)
+// pueden ir como variables del Worker; si no, se usan las de abajo.
+const SB_URL = 'https://vpfimdrtnrxejismabzg.supabase.co';
+const SB_KEY = 'sb_publishable_eBTIXHlFCNnYHbyKHquR9g_ScrEOTgV';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,HEAD,PUT,DELETE,OPTIONS',
@@ -14,9 +17,9 @@ const resp = (body, status = 200, extra = {}) => new Response(body, { status, he
 async function esEditor(req, env) {
   const auth = req.headers.get('Authorization') || '';
   if (!/^Bearer\s+\S+$/.test(auth)) return false;
-  const r = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/mi_rol', {
+  const r = await fetch((env.SUPABASE_URL || SB_URL) + '/rest/v1/rpc/mi_rol', {
     method: 'POST',
-    headers: { apikey: env.SUPABASE_KEY, Authorization: auth, 'Content-Type': 'application/json' },
+    headers: { apikey: env.SUPABASE_KEY || SB_KEY, Authorization: auth, 'Content-Type': 'application/json' },
     body: '{}',
   });
   return r.ok && (await r.json()) === 'editor';
