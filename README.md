@@ -44,3 +44,9 @@ se guarda por separado, así que un atril de 85 MB sí entra). Un medley largo o
 - Supabase pausa los proyectos gratis tras ~1 semana sin uso; se reactiva desde el panel.
 - El correo de inicio de sesión del plan gratis tiene un límite de envíos por hora.
   Si la banda crece, se puede activar inicio con Google o un SMTP propio.
+
+## Atriles en Cloudflare R2 (desde dic. 2026)
+Los atriles (MP3 de cada pista + atril.txt) se guardan en el bucket R2 `atriles-ipu` de Cloudflare (10 GB gratis).
+El Worker `atriles-ipu` (código en `cloudflare/worker.js`, binding R2 `ATRILES`) los sirve a cualquiera y solo
+deja subir o borrar a quien Supabase reconozca como editor (`mi_rol()`). La app lo usa si `config.js` tiene `R2_URL`.
+Para editar el Worker desde el panel, pega el código en una sola línea (el editor web agrega llaves al escribir saltos de línea).
