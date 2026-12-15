@@ -49,6 +49,11 @@ drop trigger if exists primer_editor on auth.users;
 create trigger primer_editor after insert on auth.users
   for each row execute function public.primer_editor();
 
+-- Acceso de la app a las tablas (los permisos finos los pone RLS más abajo)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.miembros, public.canciones, public.setlist to authenticated;
+grant execute on function public.mi_rol() to authenticated;
+
 -- 4) Permisos: solo la banda ve y edita; solo editores borran y administran
 alter table public.miembros enable row level security;
 alter table public.canciones enable row level security;
