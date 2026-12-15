@@ -259,7 +259,7 @@ body:not(.ro) .only-ro{display:none}
  <fieldset id="atrilBox"><legend>Atril (stems)</legend>
   <div id="atrilCur" class="none"></div>
   <div id="upBox" hidden><label class="upl">Subir archivo del atril (.html)<input type="file" id="atrilFile" accept=".html,.htm,text/html"></label>
-  <div id="upProg" class="none" role="status"></div><div id="upStore" class="none"></div></div>
+  <div id="upProg" class="none" role="status"></div><div id="upStore" class="none"></div><button type="button" class="ic" id="upMig" hidden>Mover atriles a Cloudflare</button></div>
   <label>O pegar un link externo<input name="atril" type="url" placeholder="https://…"></label>
  </fieldset>
  <label>Notas<textarea name="notas" rows="2" placeholder="Capo, estructura, quién canta…"></textarea></label>
@@ -475,7 +475,8 @@ $('#scopy').onclick=async()=>{
 // ---------- Supabase: datos, sesión y miembros ----------
 const C=window.IPU_CONFIG||{};
 const sb=(window.supabase&&C.SUPABASE_URL&&!/TU_PROYECTO/.test(C.SUPABASE_URL))?window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY):null;
-const BUCKET='atriles',QUOTA=1073741824;
+const BUCKET='atriles',R2=(C.R2_URL||'').replace(/\/$/,''),QUOTA=R2?10737418240:1073741824;
+const enR2=a=>!!(a&&a.store==='r2');
 let me={email:'',rol:''};
 const toRow=d=>({titulo:d.titulo||'',autor:d.autor||'',nota:d.nota||'',estado:d.estado||'SUGERENCIA',tipo:d.tipo||'ALABANZA',link:d.link||'',link_txt:d.linkTxt||'',atril:d.atril||'',atril_file:d.atrilFile||null,notas:d.notas||''});
 const fromRow=r=>({id:r.id,titulo:r.titulo,autor:r.autor,nota:r.nota,estado:r.estado,tipo:r.tipo,link:r.link,linkTxt:r.link_txt,atril:r.atril,atrilFile:r.atril_file,notas:r.notas});
@@ -484,7 +485,7 @@ async function saveSong(id,data){if(!guard())return;const i=songs.findIndex(s=>s
  const {error}=await sb.from('canciones').upsert({id,...toRow(data),updated_at:new Date().toISOString()});if(error)toast('No se pudo guardar: '+error.message)}
 async function saveSet(){if(!guard())return;const {error}=await sb.from('setlist').upsert({id:1,ids:setDoc.ids,fecha:setDoc.fecha||'',nombre:setDoc.nombre||''});if(error)toast('No se pudo guardar el setlist')}
 async function delSong(id){const s=byId(id);const {error}=await sb.from('canciones').delete().eq('id',id);if(error)return toast('No se pudo eliminar: '+error.message);
- if(s&&s.atrilFile)await sb.storage.from(BUCKET).remove([s.atrilFile.html,...(s.atrilFile.stems||[])]).catch(()=>{});songs=songs.filter(x=>x.id!==id);render();toast('Canción eliminada')}
+ if(s&&s.atrilFile)await borrarAtril(s.atrilFile);songs=songs.filter(x=>x.id!==id);render();toast('Canción eliminada')}
 async function loadAll(){
  const [a,b]=await Promise.all([sb.from('canciones').select('*'),sb.from('setlist').select('*').eq('id',1).maybeSingle()]);
  if(a.error){$('#status').textContent='Error al leer los datos: '+a.error.message;return}
@@ -507,16 +508,43 @@ function showAtrilBox(s){
  $('#atrilCur').textContent=a&&a.html?`Guardado: ${a.nombre||'atril'} · ${a.stems?a.stems.length:0} pistas · ${MB(a.bytes||0)}`:'Sin atril subido.';
  $('#upBox').hidden=!isEd();$('#upProg').textContent='';$('#atrilFile').value='';$('#atrilFile').disabled=!editId;
  if(!editId&&isEd())$('#upProg').textContent='Guarda la canción primero y luego sube su atril.';
- const used=songs.reduce((t,x)=>t+((x.atrilFile&&x.atrilFile.stored)||0),0);
- $('#upStore').textContent=`Espacio usado en atriles: ${MB(used)} de ${MB(QUOTA)}`;
+ const used=songs.reduce((t,x)=>t+((x.atrilFile&&(enR2(x.atrilFile)||!R2)&&x.atrilFile.stored)||0),0);
+ const pend=R2&&isEd()?songs.filter(x=>x.atrilFile&&x.atrilFile.html&&!enR2(x.atrilFile)).length:0;
+ $('#upStore').textContent=`Espacio usado en atriles${R2?' (Cloudflare)':''}: ${MB(used)} de ${QUOTA>=10737418240?'10 GB':MB(QUOTA)}`+(pend?` · ${pend} atril(es) aún en Supabase`:'');
+ $('#upMig').hidden=!pend;
 }
 function prog(t,f){$('#upProg').innerHTML=`<span></span><div><i style="width:${Math.round(f*100)}%"></i></div>`;$('#upProg span').textContent=t}
 function b64bytes(b64){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+async function tok(){const {data}=await sb.auth.getSession();return (data.session&&data.session.access_token)||''}
+const r2Url=p=>R2+'/'+p.split('/').map(encodeURIComponent).join('/');
 async function put(path,body,type){
+ if(R2){const r=await fetch(r2Url(path),{method:'PUT',headers:{Authorization:'Bearer '+await tok(),'Content-Type':type},body});
+  if(!r.ok)throw {message:(await r.text().catch(()=>''))||('error '+r.status)};return path}
  const {error}=await sb.storage.from(BUCKET).upload(path,body,{contentType:type,upsert:true});
  if(error)throw error;return path;
 }
-const pubUrl=p=>sb.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
+const sbUrl=p=>sb.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
+const urlDe=(p,a)=>enR2(a)?r2Url(p):sbUrl(p);
+async function borrarAtril(a){
+ if(!a||!a.html)return;const ps=[a.html,...(a.stems||[])];
+ if(enR2(a)){const t=await tok();await Promise.all(ps.map(p=>fetch(r2Url(p),{method:'DELETE',headers:{Authorization:'Bearer '+t}}).catch(()=>{})))}
+ else await sb.storage.from(BUCKET).remove(ps).catch(()=>{});
+}
+// Mueve a Cloudflare R2 los atriles que todavía están en Supabase (solo editores)
+async function migrarAtriles(aviso=()=>{}){
+ if(!R2||!isEd())return 0;let n=0;
+ for(const s of songs.filter(x=>x.atrilFile&&x.atrilFile.html&&!enR2(x.atrilFile))){
+  const a=s.atrilFile;aviso(`Moviendo “${s.titulo}”…`);
+  let h=await (await fetch(sbUrl(a.html))).text();
+  for(const p of a.stems||[]){const r=await fetch(sbUrl(p));if(!r.ok)throw {message:'No se pudo leer '+p};
+   await put(p,await r.blob(),'audio/mpeg');h=h.split(sbUrl(p)).join(r2Url(p))}
+  await put(a.html,new Blob([h],{type:'text/plain'}),'text/plain;charset=utf-8');
+  await saveSong(s.id,{...strip(s),atrilFile:{...a,store:'r2'}});
+  await borrarAtril(a);n++;
+ }
+ return n;
+}
+window.ipuMigrarR2=migrarAtriles;
 $('#atrilFile').addEventListener('change',async e=>{
  const file=e.target.files[0],id=editId;if(!file||!id||!isEd())return;
  const inp=e.target;inp.disabled=true;
@@ -528,21 +556,24 @@ $('#atrilFile').addEventListener('change',async e=>{
   const dir=`${id}/${Date.now().toString(36)}`,paths=[];let stored=0;
   for(let i=0;i<parts.length;i++){prog(`Subiendo pista ${i+1} de ${parts.length}…`,i/(parts.length+1));
    const bytes=b64bytes(parts[i]);stored+=bytes.length;paths.push(await put(`${dir}/${String(i+1).padStart(2,'0')}.mp3`,new Blob([bytes],{type:'audio/mpeg'}),'audio/mpeg'))}
-  let k=0;h=cut.tpl.split('\u0000STEM\u0000').map((x,j,arr)=>j<arr.length-1?x+`${pubUrl(paths[k++])}`:x).join('');
+  let k=0;h=cut.tpl.split('\u0000STEM\u0000').map((x,j,arr)=>j<arr.length-1?x+`${R2?r2Url(paths[k++]):sbUrl(paths[k++])}`:x).join('');
   h=h.replace('decodificar(b64aBuffer(a.mp3))','decodificar(/^https?:/.test(a.mp3)?await (await fetch(a.mp3)).arrayBuffer():b64aBuffer(a.mp3))');
   h=h.replace('const guardada=localStorage.getItem("ipu_parte");','let guardada=null; try{ guardada=localStorage.getItem("ipu_parte"); }catch(e){}');
   prog('Subiendo la partitura y la letra…',parts.length/(parts.length+1));
   const blob=new Blob([h],{type:'text/plain'});stored+=blob.size;
   const htmlPath=await put(`${dir}/atril.txt`,blob,'text/plain;charset=utf-8');
   const s=byId(id),old=s&&s.atrilFile;
-  const atrilFile={html:htmlPath,stems:paths,nombre:file.name,bytes:file.size,stored,fecha:new Date().toLocaleDateString('es')};
+  const atrilFile={store:R2?'r2':'supabase',html:htmlPath,stems:paths,nombre:file.name,bytes:file.size,stored,fecha:new Date().toLocaleDateString('es')};
   await saveSong(id,{...strip(s),atrilFile});
-  if(old&&old.html)await sb.storage.from(BUCKET).remove([old.html,...(old.stems||[])]).catch(()=>{});
+  if(old&&old.html)await borrarAtril(old);
   prog('Atril listo ✓',1);$('#atrilCur').textContent=`Guardado: ${file.name} · ${paths.length} pistas`;toast('Atril guardado');
  }catch(err){$('#upProg').textContent='No se pudo subir: '+(err&&err.message||err)}
  inp.disabled=false;
 });
 
+$('#upMig').onclick=async()=>{const b=$('#upMig');b.disabled=true;
+ try{const n=await migrarAtriles(t=>$('#upProg').textContent=t);showAtrilBox(byId(editId));$('#upProg').textContent=`Listo: ${n} atril(es) movido(s) a Cloudflare ✓`}
+ catch(err){$('#upProg').textContent='No se pudo mover: '+(err&&err.message||err)}b.disabled=false};
 let inAtril=false;
 async function abrirAtril(id){
  inAtril=true;
@@ -551,7 +582,7 @@ async function abrirAtril(id){
  const s=byId(id);
  if(!s||!s.atrilFile||!s.atrilFile.html){document.body.innerHTML='<p style="padding:40px;text-align:center">Esta canción no tiene atril subido. <a href="#">Volver</a></p>';return}
  try{
-  const r=await fetch(pubUrl(s.atrilFile.html));if(!r.ok)throw 0;let h=await r.text();
+  const r=await fetch(urlDe(s.atrilFile.html,s.atrilFile));if(!r.ok)throw 0;let h=await r.text();
   const back='<a href="#" onclick="location.hash=\'\';location.reload();return false" style="display:block;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;background:#000;color:#9fb0d6;font:600 13px system-ui;text-decoration:none">← Volver al repertorio</a>';
   h=h.replace(/<body([^>]*)>/i,m=>m+back);
   document.open();document.write(h);document.close();
