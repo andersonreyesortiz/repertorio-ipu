@@ -307,7 +307,7 @@ function filtered(){
 }
 const TT=(()=>{try{return JSON.parse(localStorage.getItem('ipu-tt')||'{}')}catch(e){return{}}})(),ttWait={};
 const esYT=u=>/^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(u||'');
-const corto=u=>{try{const x=new URL(u);return x.hostname.replace(/^www\./,'')+(x.pathname.length>1?x.pathname.slice(0,18)+'…':'')}catch(e){return u}};
+const corto=u=>{try{const x=new URL(u);return x.hostname.replace(/^www\./,'')+(x.pathname.length>1?(x.pathname.length>19?x.pathname.slice(0,18)+'…':x.pathname):'')}catch(e){return u}};
 const ytTxt=(u,txt)=>txt||TT[u]||(esYT(u)?'Cargando título…':corto(u));
 const ytA=(u,txt)=>`<a class="yt" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}"${!txt&&!TT[u]&&esYT(u)?` data-tt="${esc(u)}"`:''}>${esc(ytTxt(u,txt))}</a>`;
 async function tituloDe(u){
