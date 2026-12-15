@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Repertorio IPU</title>
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <meta name="theme-color" content="#1d4a3a">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -24,7 +26,7 @@ header{background:var(--brand);color:#fff;padding:20px 16px 0}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 header .wrap{padding:0}
 .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.logo{width:48px;height:48px;border-radius:12px;background:#ffffff1a;display:grid;place-items:center;flex:none}
+.logo{width:56px;height:56px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #ffffff33}
 h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0;font-weight:800}
 .sub{margin:4px 0 0;opacity:.8;font-size:14px}
 .pill{background:#ffffff22;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;margin-left:6px;vertical-align:middle}
@@ -137,6 +139,13 @@ legend{font-size:13px;font-weight:800;color:var(--mute);padding:0 4px}
 .gcard{background:var(--card);border-radius:16px;padding:24px;width:min(420px,100%);display:grid;gap:12px}
 .gcard h2{margin:0}.gcard form{display:grid;gap:8px}
 body:not(.editor) .only-ed{display:none}
+body.ro .only-mem,body.ro [data-ed],body.ro .set,body.ro #quick,body.ro #sclear,body.ro #upBox,body.ro #madd{display:none!important}
+body:not(.ro) .only-ro{display:none}
+.sheet td input:disabled,.sheet select:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor;cursor:default}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.crow .copts{grid-column:1/-1}.cbtns{display:flex;gap:4px}
+@media(max-width:600px){.crow{grid-template-columns:minmax(0,1fr) auto}.crow select{grid-column:1/-1;grid-row:2}}
+.sheet td input[type=checkbox]{width:20px;height:20px;min-height:0}
 #status{font-size:13px;color:var(--mute);margin:0 0 10px}
 .empty{padding:30px;text-align:center;color:var(--mute)}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -149,7 +158,7 @@ body:not(.editor) .only-ed{display:none}
 <body>
 <header><div class="wrap">
  <div class="top">
-  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+  <img class="logo" src="logo.png" alt="IPU Reino de Poder y Avivamiento" width="56" height="56">
   <div><h1>Repertorio musical <span class="pill" id="count">0 canciones</span></h1>
   <p class="sub">Alabanza, tonalidades, estados de ensayo y atril de stems</p></div>
  </div>
@@ -158,8 +167,11 @@ body:not(.editor) .only-ed{display:none}
   <button data-v="tablero">Tablero</button>
   <button data-v="ensayos">Ensayos</button>
   <button data-v="setlist">Setlist (<span id="sc">0</span>)</button>
-  <button data-v="banda">Banda</button>
-  <button class="new" id="nueva">+ Nueva canción</button>
+  <span id="tabsx" style="display:contents"></span>
+  <button class="only-ed" id="newtab" title="Crear una pestaña nueva tipo tabla">+ Pestaña</button>
+  <button data-v="banda" class="only-mem">Banda</button>
+  <button class="new only-mem" id="nueva">+ Nueva canción</button>
+  <button class="new only-ro" id="entrar">Entrar para editar</button>
  </nav>
 </div></header>
 
@@ -213,6 +225,11 @@ body:not(.editor) .only-ed{display:none}
    <div class="panel"><h2>Pendientes</h2><p class="m">Por ensayar, repasar o sin atril.</p><div id="pend"></div></div>
   </div>
  </section>
+ <section id="v-hoja" hidden>
+  <div class="filters" style="align-items:center"><h2 id="hnombre" style="margin:0 8px;font-size:22px;flex:1 1 auto"></h2><input id="hq" type="search" placeholder="Buscar en esta pestaña" aria-label="Buscar" style="flex:1 1 200px"><button class="btn only-ed" id="hcolbtn">Columnas</button></div>
+  <div class="scroll sheetwrap"><table class="sheet" id="htable"><colgroup id="hcols"></colgroup><thead id="hhead"></thead><tbody id="htb"></tbody></table></div>
+  <p class="none" style="margin:8px 2px">Toca una celda para editarla; se guarda sola.</p>
+ </section>
  <section id="v-banda" hidden>
   <div class="grid2">
    <div class="panel"><h2>Miembros de la banda</h2><p class="m">Solo estas personas pueden entrar. Los editores suben atriles y administran la banda.</p><div id="mlist"></div></div>
@@ -222,9 +239,10 @@ body:not(.editor) .only-ed{display:none}
   </div>
  </section>
 </main>
-<div id="gate" hidden><div class="gcard"><h2>Repertorio IPU</h2><p id="gmsg"></p>
+<div id="gate" hidden><div class="gcard"><img src="logo.png" alt="IPU" width="72" height="72" style="justify-self:center;border-radius:50%"><h2>Repertorio IPU</h2><p id="gmsg"></p>
  <form id="glogin" hidden><input id="gemail" type="email" placeholder="tu correo" required aria-label="Correo"><button class="btn p">Enviar enlace</button></form>
- <button class="btn" id="gsalir" hidden onclick="document.getElementById('salir').click()">Usar otro correo</button></div></div>
+ <button class="btn" id="gsalir" hidden onclick="document.getElementById('salir').click()">Usar otro correo</button>
+ <button class="btn" id="gclose" type="button">Seguir solo viendo</button></div></div>
 
 <dialog id="dlg"><form id="frm" method="dialog">
  <h2 id="dt">Nueva canción</h2>
@@ -250,6 +268,12 @@ body:not(.editor) .only-ed{display:none}
   <button type="submit" class="btn p">Guardar</button>
  </div>
 </form></dialog>
+<dialog id="cdlg"><form id="cform" method="dialog">
+ <h2 id="ct">Nueva pestaña</h2>
+ <label>Nombre de la pestaña<input id="cname" required placeholder="Inventario, Asistencia, Turnos…"></label>
+ <fieldset><legend>Columnas</legend><div id="clist"></div><button type="button" class="btn" id="cadd">+ Agregar columna</button></fieldset>
+ <div class="btns"><button type="button" class="btn d" id="cdelhoja">Borrar pestaña</button><button type="button" class="btn" id="ccancel">Cancelar</button><button class="btn p">Guardar</button></div>
+</form></dialog>
 <div id="toast" role="status"></div>
 
 <script src="config.js?v=2"></script>
@@ -260,7 +284,7 @@ const ESTADOS=['LISTA','ENSAYANDO','REPASAR','SUGERENCIA'];
 const ENAME={LISTA:'Lista para culto',ENSAYANDO:'Ensayando',REPASAR:'Repasar',SUGERENCIA:'Sugerencia'};
 const ECOL={LISTA:'var(--lis)',ENSAYANDO:'var(--ens)',REPASAR:'var(--rep)',SUGERENCIA:'var(--sug)'};
 const TIPOS=['ALABANZA','ADORACIÓN'];
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=u=>/^https:\/\//i.test(u||'')?u:'';
 let songs=[],setDoc={ids:[],fecha:'',nombre:''},view='lista',sortK='titulo',sortD=1,editId=null,ready=false;
@@ -301,7 +325,7 @@ function render(){
   <div class="h"><span>${esc(s.titulo)}</span>${s.nota?`<span class="key">${esc(s.nota)}</span>`:''}</div>
   <div class="a">${esc(s.autor)}</div>
   <div class="f"><span class="tag ${esc(s.tipo)}">${esc(s.tipo)}</span>${atA(s,'▶ Atril')}
-  <select data-mv="${esc(s.id)}" aria-label="Mover">${ESTADOS.map(x=>`<option value="${x}"${x===e?' selected':''}>${ENAME[x]}</option>`).join('')}</select></div></div>`).join('')}</div></div>`}).join('');
+  <select data-mv="${esc(s.id)}" aria-label="Mover"${me.rol?'':' disabled'}>${ESTADOS.map(x=>`<option value="${x}"${x===e?' selected':''}>${ENAME[x]}</option>`).join('')}</select></div></div>`).join('')}</div></div>`}).join('');
  const sl=setDoc.ids.map(byId);
  $('#sl').innerHTML=sl.length?sl.map((s,i)=>`<div class="row"><span class="ord">${i+1}</span><div class="g"><b>${esc(s.titulo)}</b><span>${esc(s.autor)} · ${esc(s.nota||'—')} · ${esc(s.tipo)}</span></div>
   ${atA(s,'▶')}
@@ -347,8 +371,8 @@ function renderDash(){
  $('#pend').innerHTML=pend.map(s=>`<div class="pl"><b>${esc(s.titulo)}</b>${s.estado!=='LISTA'?`<span class="tag ${esc(s.estado)}">${esc(s.estado)}</span>`:'<span class="none">Sin atril</span>'}<button class="ic" data-ed="${esc(s.id)}" aria-label="Editar">✎</button></div>`).join('')+(songs.length?`<p class="none" style="margin:8px 0 0">${cnt(s=>s.estado!=='LISTA'||!hasAt(s))} pendientes en total</p>`:'');
 }
 
-const chipSel=(f,id,v,arr)=>`<select class="chip ${esc(v||'v')}" data-f="${f}" data-id="${id}" aria-label="${f}">${v?'':'<option value=""></option>'}${arr.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;
-const cellIn=(f,id,v,c)=>`<td${c?' class="c"':''}><input data-f="${f}" data-id="${id}" value="${esc(v)}" aria-label="${f}" autocomplete="off"></td>`;
+const chipSel=(f,id,v,arr)=>`<select class="chip ${esc(v||'v')}" data-f="${f}" data-id="${id}" aria-label="${f}"${me.rol?'':' disabled'}>${v?'':'<option value=""></option>'}${arr.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;
+const cellIn=(f,id,v,c)=>`<td${c?' class="c"':''}><input data-f="${f}" data-id="${id}" value="${esc(v)}" aria-label="${f}" autocomplete="off"${me.rol?'':' disabled'}></td>`;
 let sheetPending=false;
 function renderSheet(list){
  const tb=$('#tb');
@@ -361,7 +385,7 @@ function renderSheet(list){
   <td class="lk"><div>${atA(s,'▶ Atril')}<button class="ic" data-ed="${id}" aria-label="Editar atril">${hasAt(s)?'✎':'+'}</button></div></td>
   <td class="ch"><button class="ic set" data-add="${id}">${setDoc.ids.includes(s.id)?'✓ Set':'+ Set'}</button></td></tr>`}).join('');
  const n=list.length;
- const blanks=Array.from({length:Math.max(3,30-n)},(_,j)=>`<tr><td class="rn">${n+j+2}</td>${j===0?cellIn('titulo','__new','',0).replace('<input','<input placeholder="+ NUEVA CANCIÓN"'):'<td></td>'}<td></td><td></td><td class="ch"><span class="chip v" style="display:inline-block"></span></td><td class="ch"><span class="chip v" style="display:inline-block"></span></td><td></td><td></td><td></td></tr>`).join('');
+ const blanks=Array.from({length:Math.max(3,30-n)},(_,j)=>`<tr><td class="rn">${n+j+2}</td>${j===0&&me.rol?cellIn('titulo','__new','',0).replace('<input','<input placeholder="+ NUEVA CANCIÓN"'):'<td></td>'}<td></td><td></td><td class="ch"><span class="chip v" style="display:inline-block"></span></td><td class="ch"><span class="chip v" style="display:inline-block"></span></td><td></td><td></td><td></td></tr>`).join('');
  tb.innerHTML=rows+blanks;
 }
 $('#tb').addEventListener('change',e=>{
@@ -379,9 +403,9 @@ $('#tb').addEventListener('change',e=>{
 $('#tb').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();e.target.blur()}});
 $('#tb').addEventListener('focusout',()=>setTimeout(()=>{if(sheetPending&&!$('#tb').contains(document.activeElement))render()},0));
 
-function show(v){if(!['lista','tablero','ensayos','setlist','banda'].includes(v))v='lista';view=v;document.querySelectorAll('nav [data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
- ['lista','tablero','ensayos','setlist','banda'].forEach(x=>$('#v-'+x).hidden=x!==v);
- $('#filters').hidden=v==='tablero'||v==='banda';
+function show(v){const isH=v.startsWith('h:');if(!isH&&!['lista','tablero','ensayos','setlist','banda'].includes(v))v='lista';view=v;document.querySelectorAll('nav [data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+ ['lista','tablero','ensayos','setlist','banda'].forEach(x=>$('#v-'+x).hidden=x!==v);$('#v-hoja').hidden=!isH;
+ $('#filters').hidden=v==='tablero'||v==='banda'||isH;$('#nueva').hidden=isH||v==='banda';if(isH){curHoja=v.slice(2);if(typeof renderHoja==='function')renderHoja()}
  try{localStorage.setItem('ipu-view',v)}catch(e){}}
 
 const strip=s=>{const {id,...d}=s;return d};
@@ -406,7 +430,7 @@ $('#del').onclick=async()=>{const b=$('#del');if(b.dataset.c!=='1'){b.dataset.c=
 $('#dlg').addEventListener('close',()=>{const b=$('#del');b.dataset.c='';b.textContent='Eliminar'});
 
 $('#nueva').onclick=()=>openEdit(null);
-document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 ['q','fe','ft','fk'].forEach(i=>$('#'+i).addEventListener('input',render));
 document.querySelectorAll('th [data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;sortD=sortK===k?-sortD:1;sortK=k;render()});
 document.addEventListener('click',e=>{
@@ -445,7 +469,7 @@ async function loadAll(){
  const [a,b]=await Promise.all([sb.from('canciones').select('*'),sb.from('setlist').select('*').eq('id',1).maybeSingle()]);
  if(a.error){$('#status').textContent='Error al leer los datos: '+a.error.message;return}
  songs=a.data.map(fromRow);if(b.data)setDoc={ids:[...(b.data.ids||[])],fecha:b.data.fecha||'',nombre:b.data.nombre||''};
- ready=true;if(inAtril)return;$('#status').textContent=`Sincronizado · ${me.email} (${me.rol==='editor'?'editor':'músico'})`;render();
+ ready=true;if(inAtril)return;$('#status').textContent=me.rol?`Sincronizado · ${me.email} (${me.rol==='editor'?'editor':'músico'})`:'Solo lectura · toca “Entrar para editar” para hacer cambios.';render();
 }
 
 // ---------- Atril: subir el .html y reproducirlo desde la app ----------
@@ -516,6 +540,103 @@ async function abrirAtril(id){
 const atHash=()=>(location.hash.match(/^#atril-([\w-]+)$/)||[])[1];
 addEventListener('hashchange',()=>{const id=atHash();if(id)abrirAtril(id);else if(!document.getElementById('tb'))location.reload()});
 
+// ---------- Pestañas personalizadas (hojas tipo tabla) ----------
+let hojas=[],filas=[],curHoja=null,colDraft=[];
+const TIPOS_COL={texto:'Texto',numero:'Número',fecha:'Fecha',opcion:'Lista de opciones',link:'Link',check:'Casilla ✓'};
+const hojaById=id=>hojas.find(h=>h.id===id);
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function renderTabs(){
+ $('#tabsx').innerHTML=hojas.map(h=>`<button data-v="h:${esc(h.id)}"${view==='h:'+h.id?' aria-current="true"':''}>${esc(h.nombre)}</button>`).join('');
+}
+function cellHoja(c,r){
+ const v=(r.datos||{})[c.id],ro=!me.rol?' disabled':'';const a=`data-hc="${esc(c.id)}" data-hr="${esc(r.id)}" aria-label="${esc(c.nombre)}"${ro}`;
+ if(c.tipo==='check')return `<td class="ch"><input type="checkbox" ${a}${v?' checked':''} style="width:20px;height:20px"></td>`;
+ if(c.tipo==='opcion')return `<td class="ch"><select class="chip v hsel" ${a}><option value=""></option>${(c.opciones||[]).map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select></td>`;
+ if(c.tipo==='link'&&safeUrl(v))return `<td class="lk"><div><a class="yt" href="${esc(v)}" target="_blank" rel="noopener">${esc(v.replace(/^https:\/\/(www\.)?/,''))}</a><button class="ic" data-hlink="${esc(c.id)}|${esc(r.id)}" aria-label="Editar link">✎</button></div></td>`;
+ const t=c.tipo==='numero'?'number':c.tipo==='fecha'?'date':c.tipo==='link'?'url':'text';
+ return `<td${c.tipo==='numero'?' class="c"':''}><input type="${t}" ${a} value="${esc(v??'')}" style="text-transform:none" autocomplete="off"></td>`;
+}
+let hojaPending=false;
+function renderHoja(){
+ const h=hojaById(curHoja);if(!h)return;
+ const tb=$('#htb');
+ if(tb.contains(document.activeElement)&&document.activeElement.matches('input,select')){hojaPending=true;return}
+ hojaPending=false;
+ $('#hnombre').textContent=h.nombre;
+ const cols=h.columnas||[],q=$('#hq').value.trim().toLowerCase();
+ const rows=filas.filter(r=>r.hoja_id===h.id).sort((a,b)=>a.orden-b.orden).filter(r=>!q||Object.values(r.datos||{}).join(' ').toLowerCase().includes(q));
+ const L='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+ $('#hhead').innerHTML=`<tr class="letters"><th></th>${cols.map((c,i)=>`<th>${L[i]||''}</th>`).join('')}<th></th></tr><tr class="hdr"><th class="rn">1</th>${cols.map(c=>`<th>${esc(c.nombre.toUpperCase())}</th>`).join('')}<th></th></tr>`;
+ $('#hcols').innerHTML=`<col style="width:40px">${cols.map(c=>`<col style="width:${c.tipo==='check'?80:c.tipo==='numero'||c.tipo==='fecha'?130:c.tipo==='opcion'?150:220}px">`).join('')}<col style="width:50px">`;
+ $('#htable').style.minWidth=(90+cols.reduce((t,c)=>t+(c.tipo==='check'?80:c.tipo==='numero'||c.tipo==='fecha'?130:c.tipo==='opcion'?150:220),0))+'px';
+ tb.innerHTML=rows.map((r,i)=>`<tr><td class="rn">${i+2}</td>${cols.map(c=>cellHoja(c,r)).join('')}<td class="ch">${isEd()?`<button class="ic" data-hdel="${esc(r.id)}" aria-label="Borrar fila">✕</button>`:''}</td></tr>`).join('')
+  +(me.rol&&cols.length?`<tr><td class="rn">${rows.length+2}</td><td colspan="${cols.length+1}" class="ch" style="text-align:left"><button class="ic" id="hadd" style="margin:4px">+ Agregar fila</button></td></tr>`:'')
+  +(cols.length?'':`<tr><td colspan="2" class="empty">Esta pestaña aún no tiene columnas. ${isEd()?'Toca “Columnas” para crearlas.':''}</td></tr>`);
+ tb.querySelectorAll('select.hsel').forEach(s=>{s.className='chip hsel '+(s.value?'LISTA':'v')});
+}
+async function saveFila(r){
+ const {error}=await sb.from('filas').upsert({id:r.id,hoja_id:r.hoja_id,datos:r.datos,orden:r.orden,updated_at:new Date().toISOString()});
+ if(error)toast('No se pudo guardar: '+error.message);
+}
+$('#htb').addEventListener('change',e=>{
+ const t=e.target;if(!t.dataset.hc)return;const r=filas.find(x=>x.id===t.dataset.hr);if(!r)return;
+ const h=hojaById(r.hoja_id),c=(h.columnas||[]).find(x=>x.id===t.dataset.hc);
+ let v=t.type==='checkbox'?t.checked:t.value.trim();if(c&&c.tipo==='numero'&&v!=='')v=Number(v);
+ r.datos={...(r.datos||{}),[t.dataset.hc]:v};if(t.matches('select.hsel'))t.className='chip hsel '+(t.value?'LISTA':'v');
+ saveFila(r);
+});
+$('#htb').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();e.target.blur()}});
+$('#htb').addEventListener('focusout',()=>setTimeout(()=>{if(hojaPending&&!$('#htb').contains(document.activeElement))renderHoja()},0));
+$('#hq').addEventListener('input',renderHoja);
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('#hadd,[data-hdel],[data-hlink],#hcolbtn,#newtab');if(!t)return;
+ if(t.id==='hadd'){const mx=Math.max(0,...filas.filter(r=>r.hoja_id===curHoja).map(r=>r.orden||0));const r={id:newId(),hoja_id:curHoja,datos:{},orden:mx+1};filas.push(r);renderHoja();await saveFila(r);
+  const first=$('#htb tr:nth-last-child(2) input,#htb tr:nth-last-child(2) select');if(first)first.focus();return}
+ if(t.dataset.hdel){if(t.dataset.c!=='1'){t.dataset.c='1';t.textContent='¿Borrar?';return}
+  const {error}=await sb.from('filas').delete().eq('id',t.dataset.hdel);if(error)return toast(error.message);filas=filas.filter(r=>r.id!==t.dataset.hdel);renderHoja();return}
+ if(t.dataset.hlink){const [cid,rid]=t.dataset.hlink.split('|');const r=filas.find(x=>x.id===rid);if(r){r.datos={...r.datos,[cid]:''};renderHoja();const i=$(`#htb input[data-hr="${rid}"][data-hc="${cid}"]`);if(i)i.focus()}return}
+ if(t.id==='hcolbtn')return openCols(curHoja);
+ if(t.id==='newtab')return openCols(null);
+});
+function openCols(id){
+ const h=id?hojaById(id):null;$('#cdlg').dataset.id=id||'';
+ $('#ct').textContent=h?'Columnas de la pestaña':'Nueva pestaña';$('#cname').value=h?h.nombre:'';$('#cdelhoja').hidden=!h;
+ colDraft=(h?h.columnas:[{id:'c'+newId(),nombre:'Nombre',tipo:'texto'}]).map(c=>({...c,opciones:[...(c.opciones||[])]}));
+ drawCols();$('#cdlg').showModal();
+}
+function drawCols(){
+ $('#clist').innerHTML=colDraft.map((c,i)=>`<div class="crow" data-i="${i}">
+  <input data-k="nombre" value="${esc(c.nombre)}" placeholder="Nombre de la columna" aria-label="Nombre de la columna">
+  <select data-k="tipo" aria-label="Tipo">${Object.entries(TIPOS_COL).map(([k,l])=>`<option value="${k}"${k===c.tipo?' selected':''}>${l}</option>`).join('')}</select>
+  <span class="cbtns"><button type="button" class="ic" data-cmv="-1" aria-label="Subir">↑</button><button type="button" class="ic" data-cmv="1" aria-label="Bajar">↓</button><button type="button" class="ic" data-crm aria-label="Quitar">✕</button></span>
+  ${c.tipo==='opcion'?`<input data-k="opciones" class="copts" value="${esc((c.opciones||[]).join(', '))}" placeholder="Opciones separadas por coma: Pendiente, Listo" aria-label="Opciones">`:''}</div>`).join('')||'<p class="none">Sin columnas.</p>';
+}
+$('#clist').addEventListener('input',e=>{const row=e.target.closest('.crow');if(!row)return;const c=colDraft[+row.dataset.i],k=e.target.dataset.k;
+ if(k==='opciones')c.opciones=e.target.value.split(',').map(s=>s.trim()).filter(Boolean);else c[k]=e.target.value;if(k==='tipo')drawCols()});
+$('#clist').addEventListener('click',e=>{const row=e.target.closest('.crow');if(!row)return;const i=+row.dataset.i;
+ if(e.target.closest('[data-crm]')){colDraft.splice(i,1);drawCols()}
+ const mv=e.target.closest('[data-cmv]');if(mv){const j=i+(+mv.dataset.cmv);if(j>=0&&j<colDraft.length){[colDraft[i],colDraft[j]]=[colDraft[j],colDraft[i]];drawCols()}}});
+$('#cadd').onclick=()=>{colDraft.push({id:'c'+newId(),nombre:'',tipo:'texto'});drawCols();const ins=$$('#clist .crow input[data-k=nombre]');ins[ins.length-1].focus()};
+$('#ccancel').onclick=()=>$('#cdlg').close();
+$('#cform').addEventListener('submit',async e=>{e.preventDefault();if(!isEd())return;
+ const nombre=$('#cname').value.trim();if(!nombre)return;const id=$('#cdlg').dataset.id||newId();
+ const columnas=colDraft.filter(c=>c.nombre.trim()).map(c=>({id:c.id,nombre:c.nombre.trim(),tipo:c.tipo,...(c.tipo==='opcion'?{opciones:c.opciones||[]}:{})}));
+ const old=hojaById(id),orden=old?old.orden:Math.max(0,...hojas.map(h=>h.orden||0))+1;
+ const {error}=await sb.from('hojas').upsert({id,nombre,columnas,orden});if(error)return toast('No se pudo guardar: '+error.message);
+ if(old)Object.assign(old,{nombre,columnas});else hojas.push({id,nombre,columnas,orden});
+ $('#cdlg').close();renderTabs();show('h:'+id);toast(old?'Pestaña actualizada':'Pestaña creada');
+});
+$('#cdelhoja').onclick=async()=>{const b=$('#cdelhoja');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Borrar la pestaña y todas sus filas? Toca de nuevo';return}
+ b.dataset.c='';b.textContent='Borrar pestaña';const id=$('#cdlg').dataset.id;
+ const {error}=await sb.from('hojas').delete().eq('id',id);if(error)return toast(error.message);
+ hojas=hojas.filter(h=>h.id!==id);filas=filas.filter(r=>r.hoja_id!==id);$('#cdlg').close();renderTabs();show('lista');toast('Pestaña borrada')};
+$('#cdlg').addEventListener('close',()=>{const b=$('#cdelhoja');b.dataset.c='';b.textContent='Borrar pestaña'});
+async function loadHojas(){
+ const [a,b]=await Promise.all([sb.from('hojas').select('*').order('orden'),sb.from('filas').select('*')]);
+ if(a.error)return;hojas=a.data;filas=b.data||[];renderTabs();
+ if(view.startsWith('h:')){if(hojaById(view.slice(2)))show(view);else show('lista')}
+}
+
 // ---------- Banda (miembros) ----------
 async function loadMembers(){
  const {data,error}=await sb.from('miembros').select('*').order('email');
@@ -542,16 +663,23 @@ try{const v=localStorage.getItem('ipu-view');if(v)show(v)}catch(e){}
 render();
 (async()=>{
  if(!sb){gate('Falta configurar Supabase en config.js.',false);$('#status').textContent='Sin configurar';return}
+ $('#gclose').onclick=()=>{$('#gate').hidden=true};
+ $('#entrar').onclick=()=>gate('Ingresa tu correo y te enviamos un enlace para entrar a editar.',true);
  const {data:{session}}=await sb.auth.getSession();
- if(!session){gate('Ingresa tu correo y te enviamos un enlace para entrar.',true);sb.auth.onAuthStateChange((ev,s)=>{if(s)location.reload()});return}
- me.email=(session.user.email||'').toLowerCase();
- const {data:m}=await sb.from('miembros').select('rol').eq('email',me.email).maybeSingle();
- if(!m){gate(`Entraste como ${me.email}, pero aún no eres parte de la banda. Pídele al director que te agregue en la pestaña Banda.`,false);$('#gsalir').hidden=false;return}
- me.rol=m.rol;$('#yo').textContent=me.email+' · '+(m.rol==='editor'?'Editor':'Músico');document.body.classList.toggle('editor',isEd());
- await loadAll();loadMembers();
+ sb.auth.onAuthStateChange((ev,s)=>{if(s&&!session)location.reload()});
+ if(session){
+  me.email=(session.user.email||'').toLowerCase();
+  const {data:m}=await sb.from('miembros').select('rol').eq('email',me.email).maybeSingle();
+  if(m){me.rol=m.rol;$('#yo').textContent=me.email+' · '+(m.rol==='editor'?'Editor':'Músico')}
+  else{gate(`Entraste como ${me.email}, pero aún no eres parte de la banda. Pídele al director que te agregue. Mientras tanto puedes ver todo.`,false);$('#gsalir').hidden=false}
+ }
+ document.body.classList.toggle('editor',isEd());document.body.classList.toggle('ro',!me.rol);
+ await loadAll();if(me.rol)loadMembers();await loadHojas();
+ if(!me.rol)$('#status').textContent='Solo lectura · toca “Entrar para editar” para hacer cambios.';
  if(atHash())abrirAtril(atHash());
+ let th=null;const rh=()=>{clearTimeout(th);th=setTimeout(()=>{if(!inAtril&&!$('#htb').contains(document.activeElement)&&!$('#cdlg').open)loadHojas().then(()=>{if(view.startsWith('h:'))renderHoja()})},400)};
  let t=null;const re=()=>{clearTimeout(t);t=setTimeout(()=>{if(!inAtril&&!$('#tb').contains(document.activeElement))loadAll()},400)};
- sb.channel('cambios').on('postgres_changes',{event:'*',schema:'public',table:'canciones'},re).on('postgres_changes',{event:'*',schema:'public',table:'setlist'},re).subscribe();
+ sb.channel('cambios').on('postgres_changes',{event:'*',schema:'public',table:'canciones'},re).on('postgres_changes',{event:'*',schema:'public',table:'setlist'},re).on('postgres_changes',{event:'*',schema:'public',table:'hojas'},rh).on('postgres_changes',{event:'*',schema:'public',table:'filas'},rh).subscribe();
 })();
 
 }

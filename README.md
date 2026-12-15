@@ -13,7 +13,7 @@ Funciona en cualquier navegador (celular o computadora) en
 1. **Crear el proyecto en Supabase**: supabase.com → *New project* (nombre `repertorio-ipu`,
    región más cercana, contraseña cualquiera guardada en un lugar seguro).
 2. **Crear tablas y permisos**: *SQL Editor* → *New query* → pegar todo
-   [`supabase/setup.sql`](supabase/setup.sql) → *Run*. También carga las 21 canciones.
+   [`supabase/setup.sql`](supabase/setup.sql) → *Run* (carga también las 21 canciones). Luego, igual, [`supabase/02_pestanas_y_lectura_publica.sql`](supabase/02_pestanas_y_lectura_publica.sql).
 3. **Permitir el enlace de inicio de sesión**: *Authentication* → *URL Configuration*:
    - Site URL: `https://andersonreyesortiz.github.io/repertorio-ipu/`
    - Redirect URLs: agregar la misma dirección.
