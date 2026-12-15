@@ -255,7 +255,7 @@ body:not(.ro) .only-ro{display:none}
  </div>
  <label>Tipo<select name="tipo"></select></label>
  <label>Link de referencia (YouTube)<input name="link" type="url" placeholder="https://youtu.be/…"></label>
- <label>Título del link<input name="linkTxt" placeholder="La Casa de Dios - En Vivo"></label>
+ <label>Título del link (se llena solo con el del video)<input name="linkTxt" placeholder="Se toma de YouTube automáticamente"></label>
  <fieldset id="atrilBox"><legend>Atril (stems)</legend>
   <div id="atrilCur" class="none"></div>
   <div id="upBox" hidden><label class="upl">Subir archivo del atril (.html)<input type="file" id="atrilFile" accept=".html,.htm,text/html"></label>
@@ -305,7 +305,24 @@ function filtered(){
   (!q||[s.titulo,s.autor,s.nota,s.linkTxt].join(' ').toLowerCase().includes(q)))
   .sort((a,b)=>String(a[sortK]||'').localeCompare(String(b[sortK]||''),'es')*sortD);
 }
-const linkCell=s=>safeUrl(s.link)?`<a class="yt" href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.linkTxt||'Ver referencia')}</a>`:'<span class="none">Sin link</span>';
+const TT=(()=>{try{return JSON.parse(localStorage.getItem('ipu-tt')||'{}')}catch(e){return{}}})(),ttWait={};
+const esYT=u=>/^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(u||'');
+const corto=u=>{try{const x=new URL(u);return x.hostname.replace(/^www\./,'')+(x.pathname.length>1?x.pathname.slice(0,18)+'…':'')}catch(e){return u}};
+const ytTxt=(u,txt)=>txt||TT[u]||(esYT(u)?'Cargando título…':corto(u));
+const ytA=(u,txt)=>`<a class="yt" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}"${!txt&&!TT[u]&&esYT(u)?` data-tt="${esc(u)}"`:''}>${esc(ytTxt(u,txt))}</a>`;
+async function tituloDe(u){
+ if(TT[u])return TT[u];if(!esYT(u))return '';
+ ttWait[u]=ttWait[u]||fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(u)).then(r=>r.ok?r.json():null).then(j=>{
+  const t=j&&j.title||'';if(t){TT[u]=t;try{localStorage.setItem('ipu-tt',JSON.stringify(TT))}catch(e){}}return t}).catch(()=>'');
+ return ttWait[u];
+}
+function llenarTitulos(){
+ document.querySelectorAll('a[data-tt]').forEach(a=>{const u=a.dataset.tt;a.removeAttribute('data-tt');
+  tituloDe(u).then(t=>{a.textContent=t||corto(u);
+   if(t&&isEd()){const s=songs.find(x=>x.link===u&&!x.linkTxt);if(s){s.linkTxt=t;saveSong(s.id,{...strip(s)})}}})});
+}
+new MutationObserver(()=>{if(document.querySelector('a[data-tt]'))llenarTitulos()}).observe(document.body,{childList:true,subtree:true});
+const linkCell=s=>safeUrl(s.link)?ytA(s.link,s.linkTxt):'<span class="none">Sin link</span>';
 const hasAt=s=>!!(s.atrilFile&&s.atrilFile.html)||!!safeUrl(s.atril);
 const atA=(s,l)=>s.atrilFile&&s.atrilFile.html?`<a class="atril" href="#atril-${esc(s.id)}">${l}</a>`:safeUrl(s.atril)?`<a class="atril" href="${esc(s.atril)}" target="_blank" rel="noopener">${l}</a>`:'';
 const atrilCell=s=>hasAt(s)?atA(s,'▶ Abrir atril'):`<button class="ic" data-ed="${esc(s.id)}">+ Agregar atril</button>`;
@@ -382,7 +399,7 @@ function renderSheet(list){
  const rows=list.map((s,i)=>{const id=esc(s.id);return `<tr>
   <td class="rn">${i+2}</td>${cellIn('titulo',id,s.titulo)}${cellIn('autor',id,s.autor,1)}${cellIn('nota',id,s.nota,1)}
   <td class="ch">${chipSel('estado',id,s.estado,ESTADOS)}</td><td class="ch">${chipSel('tipo',id,s.tipo,TIPOS)}</td>
-  <td class="lk"><div>${safeUrl(s.link)?`<a class="yt" href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.linkTxt||s.link.replace(/^https:\/\/(www\.)?/,''))}</a>`:''}<button class="ic" data-ed="${id}" aria-label="Editar link">✎</button></div></td>
+  <td class="lk"><div>${safeUrl(s.link)?ytA(s.link,s.linkTxt):''}<button class="ic" data-ed="${id}" aria-label="Editar link">✎</button></div></td>
   <td class="lk"><div>${atA(s,'▶ Atril')}<button class="ic" data-ed="${id}" aria-label="Editar atril">${hasAt(s)?'✎':'+'}</button></div></td>
   <td class="ch"><button class="ic set" data-add="${id}">${setDoc.ids.includes(s.id)?'✓ Set':'+ Set'}</button></td></tr>`}).join('');
  const n=list.length;
@@ -418,9 +435,11 @@ function openEdit(id){
  showAtrilBox(s);
  $('#dlg').showModal();
 }
-$('#frm').addEventListener('submit',e=>{
+$('#frm').addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target,d={};
  ['titulo','autor','nota','estado','tipo','link','linkTxt','atril','notas'].forEach(k=>d[k]=f.elements[k].value.trim());
+ const prev=editId&&byId(editId);if(prev&&prev.link!==d.link&&d.linkTxt===(prev.linkTxt||''))d.linkTxt='';
+ if(d.link&&!d.linkTxt)d.linkTxt=await tituloDe(d.link);
  d.titulo=d.titulo.toUpperCase();d.autor=d.autor.toUpperCase();
  const id=editId||(Date.now().toString(36)+Math.random().toString(36).slice(2,7));
  saveSong(id,editId&&byId(editId)?{...strip(byId(editId)),...d}:d);$('#dlg').close();toast(editId?'Canción actualizada':'Canción agregada');
@@ -553,7 +572,7 @@ function cellHoja(c,r){
  const v=(r.datos||{})[c.id],ro=!me.rol?' disabled':'';const a=`data-hc="${esc(c.id)}" data-hr="${esc(r.id)}" aria-label="${esc(c.nombre)}"${ro}`;
  if(c.tipo==='check')return `<td class="ch"><input type="checkbox" ${a}${v?' checked':''} style="width:20px;height:20px"></td>`;
  if(c.tipo==='opcion')return `<td class="ch"><select class="chip v hsel" ${a}><option value=""></option>${(c.opciones||[]).map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select></td>`;
- if(c.tipo==='link'&&safeUrl(v))return `<td class="lk"><div><a class="yt" href="${esc(v)}" target="_blank" rel="noopener">${esc(v.replace(/^https:\/\/(www\.)?/,''))}</a><button class="ic" data-hlink="${esc(c.id)}|${esc(r.id)}" aria-label="Editar link">✎</button></div></td>`;
+ if(c.tipo==='link'&&safeUrl(v))return `<td class="lk"><div>${ytA(v,'')}<button class="ic" data-hlink="${esc(c.id)}|${esc(r.id)}" aria-label="Editar link">✎</button></div></td>`;
  const t=c.tipo==='numero'?'number':c.tipo==='fecha'?'date':c.tipo==='link'?'url':'text';
  return `<td${c.tipo==='numero'?' class="c"':''}><input type="${t}" ${a} value="${esc(v??'')}" style="text-transform:none" autocomplete="off"></td>`;
 }
