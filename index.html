@@ -449,6 +449,13 @@ async function loadAll(){
 }
 
 // ---------- Atril: subir el .html y reproducirlo desde la app ----------
+function cortarStems(h){ // busca "mp3":"<base64>" sin regex (los stems son enormes)
+ const out=[],key='"mp3":"';let i=0,res='';
+ while(true){const a=h.indexOf(key,i);if(a<0)break;const s=a+key.length,b=h.indexOf('"',s);if(b<0)break;
+  if(b-s>1000&&/^[A-Za-z0-9+\/=]{20}/.test(h.slice(s,s+20))){out.push(h.slice(s,b));res+=h.slice(i,s)+'\u0000STEM\u0000'}else res+=h.slice(i,b);
+  i=b}
+ res+=h.slice(i);return {parts:out,tpl:res};
+}
 const MB=b=>(b/1048576).toFixed(b<10485760?1:0)+' MB';
 const isEd=()=>me.rol==='editor';
 function showAtrilBox(s){
@@ -472,12 +479,12 @@ $('#atrilFile').addEventListener('change',async e=>{
  try{
   prog('Leyendo el archivo…',0);
   let h=await file.text();
-  const re=/"mp3":"([A-Za-z0-9+\/=]{1000,})"/g,parts=[...h.matchAll(re)];
-  if(!parts.length||!h.includes('decodificar(b64aBuffer(a.mp3))'))throw {message:'Este archivo no parece un atril con stems.'};
+  const cut=cortarStems(h),parts=cut.parts;h=null;
+  if(!parts.length||!cut.tpl.includes('decodificar(b64aBuffer(a.mp3))'))throw {message:'Este archivo no parece un atril con stems.'};
   const dir=`${id}/${Date.now().toString(36)}`,paths=[];let stored=0;
   for(let i=0;i<parts.length;i++){prog(`Subiendo pista ${i+1} de ${parts.length}…`,i/(parts.length+1));
-   const bytes=b64bytes(parts[i][1]);stored+=bytes.length;paths.push(await put(`${dir}/${String(i+1).padStart(2,'0')}.mp3`,new Blob([bytes],{type:'audio/mpeg'}),'audio/mpeg'))}
-  let k=0;h=h.replace(re,()=>`"mp3":"${pubUrl(paths[k++])}"`);
+   const bytes=b64bytes(parts[i]);stored+=bytes.length;paths.push(await put(`${dir}/${String(i+1).padStart(2,'0')}.mp3`,new Blob([bytes],{type:'audio/mpeg'}),'audio/mpeg'))}
+  let k=0;h=cut.tpl.split('\u0000STEM\u0000').map((x,j,arr)=>j<arr.length-1?x+`${pubUrl(paths[k++])}`:x).join('');
   h=h.replace('decodificar(b64aBuffer(a.mp3))','decodificar(/^https?:/.test(a.mp3)?await (await fetch(a.mp3)).arrayBuffer():b64aBuffer(a.mp3))');
   h=h.replace('const guardada=localStorage.getItem("ipu_parte");','let guardada=null; try{ guardada=localStorage.getItem("ipu_parte"); }catch(e){}');
   prog('Subiendo la partitura y la letra…',parts.length/(parts.length+1));
