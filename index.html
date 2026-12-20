@@ -582,7 +582,7 @@ $('#upMig').onclick=async()=>{const b=$('#upMig');b.disabled=true;
  try{const n=await migrarAtriles(t=>$('#upProg').textContent=t);showAtrilBox(byId(editId));$('#upProg').textContent=`Listo: ${n} atril(es) movido(s) a Cloudflare ✓`}
  catch(err){$('#upProg').textContent='No se pudo mover: '+(err&&err.message||err)}b.disabled=false};
 // ---------- Vistas de letra ("Solo letra (coros)" y "Letra con acordes") y partituras ocultas: karaoke.js ----------
-const KARAOKE_SRC=new URL('karaoke.js?v=3',location.href).href;
+const KARAOKE_SRC=new URL('karaoke.js?v=4',location.href).href;
 const conKaraoke=h=>{const i=h.toLowerCase().lastIndexOf('</body>');return i<0?h:h.slice(0,i)+'<script src="'+KARAOKE_SRC+'"><\/script>'+h.slice(i)};
 let inAtril=false,culto=null;
 const atrilCache={};

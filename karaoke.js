@@ -1,6 +1,7 @@
 // Atril IPU: vistas de letra para "Mi parte" (se agrega a cada atril; IPU_Stems la trae dentro del atril exportado).
 //  - "Solo letra (coros)": la letra completa tipo karaoke, sin acordes.
 //  - "Letra con acordes": la misma letra con cada acorde encima de la palabra donde entra.
+//  - Las líneas que cantan solo los coros (ln.v==='c') van en lila con la etiqueta "Coros".
 // También oculta las partituras en pentagrama mientras su transcripción no sea confiable (las vistas de teclado se quedan).
 (function(){
 if(window.__ipuKaraoke||typeof D==='undefined'||!document.getElementById('sel_parte'))return;window.__ipuKaraoke=1;
@@ -27,6 +28,13 @@ body.kara #ahora,body.kara #grilla,body.kara #b_letra{display:none}
 #karaoke .kl.ac .b{display:inline-flex;flex-direction:column;align-items:flex-start}
 #karaoke .kl.ac .c{display:flex;gap:.55em;min-height:1.2em;font-size:max(16px,.72em);line-height:1.2;font-weight:800;color:#5cc8ff;white-space:nowrap}
 #karaoke .kl.act.ac .c{color:#7fd6ff}
+/* líneas que cantan solo los coros: en lila, con una etiqueta "Coros" */
+#karaoke .kl.kc{color:#cdb4ff}
+#karaoke .kl.kc.prox{color:#e2d3ff}
+#karaoke .kl.act.kc{color:#9d86cf}
+#karaoke .kl.act.kc .w.ya{color:#eadfff}
+#karaoke .kl .et{display:inline-block;font-size:max(11px,.42em);font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#0b0f1c;background:#b48cff;border-radius:6px;padding:1px 7px;margin-right:.5em;vertical-align:middle}
+#karaoke .kl.ac .et{align-self:flex-end;margin-bottom:.35em}
 @media (max-width:600px){#karaoke .kl{font-size:calc(22px*var(--esc))}#karaoke .kl.act{font-size:calc(25px*var(--esc))}}`;
 document.head.appendChild(css);
 const box=document.createElement('div');box.id='karaoke';
@@ -48,7 +56,8 @@ function construir(){
   D.letra.forEach((ln,k)=>{
     const s=seccionEn(ln.i+0.05);
     if(s&&s!==secPrev){const h=document.createElement('div');h.className='ks';h.innerHTML='<b style="background:'+color(s)+'"></b>';h.appendChild(document.createTextNode(s.n));box.appendChild(h);secPrev=s;}
-    const d=document.createElement('div');d.className='kl'+(modo==='letra_ac'?' ac':'');
+    const d=document.createElement('div');d.className='kl'+(modo==='letra_ac'?' ac':'')+(ln.v==='c'?' kc':'');
+    if(ln.v==='c'){const et=document.createElement('span');et.className='et';et.textContent='Coros';d.appendChild(et);}
     const ac=modo==='letra_ac'?acordesDePalabras(ln):null,ws=[];
     ln.p.forEach((p,j)=>{
       const w=document.createElement('span');w.className='w';w.textContent=p[2].trim();
