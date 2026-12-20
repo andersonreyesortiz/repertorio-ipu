@@ -583,7 +583,7 @@ $('#upMig').onclick=async()=>{const b=$('#upMig');b.disabled=true;
  catch(err){$('#upProg').textContent='No se pudo mover: '+(err&&err.message||err)}b.disabled=false};
 // ---------- Vista "Solo letra (coros)": la letra completa tipo karaoke (se agrega a cada atril al abrirlo) ----------
 const KARAOKE_JS=`(function(){
-if(typeof D==='undefined'||!document.getElementById('sel_parte'))return;
+if(window.__ipuKaraoke||typeof D==='undefined'||!document.getElementById('sel_parte'))return;window.__ipuKaraoke=1;
 // Partituras (pentagrama y teclado) ocultas por ahora: la transcripción aún toma notas que no corresponden
 {const sl=document.getElementById('sel_parte');let quitada=false;
  [...sl.options].forEach(o=>{const p=o.value!==''&&D.partes&&D.partes[+o.value];if(p&&(p.tipo==='penta'||p.tipo==='teclado')){if(o.selected)quitada=true;o.remove();}});
