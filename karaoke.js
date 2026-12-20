@@ -83,6 +83,8 @@ const grillaOrig=grilla;
 grilla=function(){grillaOrig.apply(this,arguments);if(modo==='letra_ac'){construir();kPintar();}};
 const VISTAS=[['letra','Solo letra (coros)'],['letra_ac','Letra con acordes']];
 VISTAS.slice().reverse().forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.insertBefore(o,sel.options[1]||null);});
+// "Acordes y letra" (la grilla por compás) sobra: "Letra con acordes" la reemplaza
+const vieja=[...sel.options].find(o=>o.value==='');if(vieja)vieja.remove();
 function activar(v){modo=v;document.body.classList.toggle('kara',!!v);if(v){construir();kPintar();}}
 const cambioOrig=sel.onchange;
 sel.onchange=function(){
@@ -92,4 +94,5 @@ sel.onchange=function(){
 };
 let guardada=null;try{guardada=localStorage.getItem('ipu_parte');}catch(e){}
 if(guardada==='__letra'||guardada==='__letra_ac'){sel.value=guardada.slice(2);activar(sel.value);}
+else if(!parte){sel.value='letra_ac';activar('letra_ac');}
 })();
