@@ -210,7 +210,7 @@ body:not(.ro) .only-ro{display:none}
      <label style="display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mute)">Servicio<input id="snombre" placeholder="Culto dominical"></label>
     </div>
     <div id="sl"></div>
-    <div class="btns"><button class="btn" id="scopy">Copiar setlist</button><button class="btn d" id="sclear">Vaciar</button></div>
+    <div class="btns"><button class="btn p" id="splay">▶ Tocar setlist</button><button class="btn" id="scopy">Copiar setlist</button><button class="btn d" id="sclear">Vaciar</button></div>
    </div>
    <div class="panel">
     <h2>Agregar canción</h2>
@@ -472,6 +472,8 @@ document.addEventListener('change',e=>{const t=e.target.closest('[data-mv]');if(
 $('#sfecha').addEventListener('change',e=>{setDoc.fecha=e.target.value;saveSet()});
 $('#snombre').addEventListener('change',e=>{setDoc.nombre=e.target.value;saveSet()});
 $('#sclear').onclick=()=>{setDoc.ids=[];render();saveSet()};
+$('#splay').onclick=()=>{const s=setDoc.ids.map(byId).find(x=>x&&x.atrilFile&&x.atrilFile.html);
+ if(s)location.hash='atril-'+s.id;else toast('Ninguna canción del setlist tiene atril subido')};
 $('#scopy').onclick=async()=>{
  const txt=[(setDoc.nombre||'Setlist')+(setDoc.fecha?' · '+setDoc.fecha:''),...setDoc.ids.map(byId).map((s,i)=>`${i+1}. ${s.titulo} (${s.nota||'—'})${safeUrl(s.atril)&&!(s.atrilFile&&s.atrilFile.html)?' · Atril: '+s.atril:''}`)].join('\n');
  try{await navigator.clipboard.writeText(txt);toast('Setlist copiado')}catch(e){toast('No se pudo copiar')}};
@@ -579,19 +581,195 @@ $('#atrilFile').addEventListener('change',async e=>{
 $('#upMig').onclick=async()=>{const b=$('#upMig');b.disabled=true;
  try{const n=await migrarAtriles(t=>$('#upProg').textContent=t);showAtrilBox(byId(editId));$('#upProg').textContent=`Listo: ${n} atril(es) movido(s) a Cloudflare ✓`}
  catch(err){$('#upProg').textContent='No se pudo mover: '+(err&&err.message||err)}b.disabled=false};
-let inAtril=false;
+// ---------- Vista "Solo letra (coros)": la letra completa tipo karaoke (se agrega a cada atril al abrirlo) ----------
+const KARAOKE_JS=`(function(){
+if(typeof D==='undefined'||!document.getElementById('sel_parte'))return;
+// Partituras (pentagrama y teclado) ocultas por ahora: la transcripción aún toma notas que no corresponden
+{const sl=document.getElementById('sel_parte');let quitada=false;
+ [...sl.options].forEach(o=>{const p=o.value!==''&&D.partes&&D.partes[+o.value];if(p&&(p.tipo==='penta'||p.tipo==='teclado')){if(o.selected)quitada=true;o.remove();}});
+ if(quitada){sl.value='';sl.onchange();}}
+if(!D.letra||!D.letra.length)return;
+const css=document.createElement('style');css.textContent=\`
+#karaoke{display:none;padding:6px 16px 40px;max-width:900px;margin:0 auto}
+body.kara #karaoke{display:block}
+body.kara #ahora,body.kara #grilla,body.kara #b_letra{display:none}
+#karaoke .ks{margin:22px 4px 6px;font-weight:800;font-size:13px;letter-spacing:.6px;text-transform:uppercase;display:flex;align-items:center;gap:8px;color:var(--txt2)}
+#karaoke .ks b{width:10px;height:10px;border-radius:3px;display:inline-block}
+#karaoke .kl{font-size:calc(26px*var(--esc));line-height:1.35;font-weight:600;padding:8px 12px;border-radius:14px;color:#c4cfe9;cursor:pointer;transition:opacity .2s,background .2s}
+#karaoke .kl.ya{opacity:.4}
+#karaoke .kl.act{background:var(--panel);box-shadow:0 0 0 1px var(--borde) inset;color:#7d8db5;font-size:calc(31px*var(--esc));font-weight:800}
+#karaoke .kl.act span.ya{color:var(--txt)}
+#karaoke .kl.act span.dicha{color:var(--oro2)}
+#karaoke .kl.prox{color:var(--txt)}
+#karaoke .kfin{text-align:center;color:var(--txt2);font-size:13px;margin-top:26px}
+@media (max-width:600px){#karaoke .kl{font-size:calc(22px*var(--esc))}#karaoke .kl.act{font-size:calc(26px*var(--esc))}}\`;
+document.head.appendChild(css);
+const box=document.createElement('div');box.id='karaoke';
+const g=document.getElementById('grilla');g.parentNode.insertBefore(box,g);
+let secPrev=null;const filas=[];
+D.letra.forEach((ln,k)=>{
+  const s=seccionEn(ln.i+0.05);
+  if(s&&s!==secPrev){const h=document.createElement('div');h.className='ks';h.innerHTML='<b style="background:'+color(s)+'"></b>';h.appendChild(document.createTextNode(s.n));box.appendChild(h);secPrev=s;}
+  const d=document.createElement('div');d.className='kl';
+  ln.p.forEach(p=>{const e=document.createElement('span');e.textContent=p[2];d.appendChild(e);});
+  // separa palabras que vienen pegadas
+  [...d.children].forEach((e,j,a)=>{if(j<a.length-1&&!/\\s$/.test(e.textContent)&&!/^\\s/.test(a[j+1].textContent))e.textContent+=' ';});
+  d.onclick=()=>irA(Math.max(0,ln.i-0.4));
+  box.appendChild(d);filas.push(d);
+});
+const fin=document.createElement('div');fin.className='kfin';fin.textContent='Fin de la letra';box.appendChild(fin);
+let on=false,act=-2;
+function lineaEn(t){let k=-1;for(let j=0;j<D.letra.length;j++){if(D.letra[j].i-0.6<=t)k=j;else break;}return k;}
+function kPintar(){
+  const t=ahora(),k=lineaEn(t);
+  if(k!==act){
+    filas.forEach((f,j)=>{f.classList.toggle('ya',j<k);f.classList.toggle('act',j===k);f.classList.toggle('prox',j===k+1);
+      if(j!==k)[...f.children].forEach(e=>e.className='');});
+    act=k;const f=filas[Math.max(0,k)];
+    if(f&&seguir){const alto=document.getElementById('fijo').getBoundingClientRect().bottom,r=f.getBoundingClientRect();
+      window.scrollBy({top:r.top-alto-Math.max(40,(innerHeight-alto-170)*0.3),behavior:tocando?'smooth':'auto'});}
+  }
+  if(k>=0){const ln=D.letra[k];[...filas[k].children].forEach((e,j)=>{const p=ln.p[j];e.className=(p[0]<=t&&t<p[1])?'dicha':(p[1]<=t?'ya':'');});}
+}
+const pintarOrig=pintar;
+pintar=function(){const sg=seguir;if(on)seguir=false;/* la grilla está oculta: que no mueva la pantalla */try{pintarOrig.apply(this,arguments);}finally{seguir=sg;}if(on)kPintar();};
+const sel=document.getElementById('sel_parte');
+const o=document.createElement('option');o.value='letra';o.textContent='Solo letra (coros)';sel.insertBefore(o,sel.options[1]||null);
+function activar(v){on=v;document.body.classList.toggle('kara',v);act=-2;if(v){kPintar();}}
+const cambioOrig=sel.onchange;
+sel.onchange=function(){
+  if(sel.value==='letra'){parte=null;try{mezclaDeParte();}catch(e){}try{localStorage.setItem('ipu_parte','__letra');}catch(e){}grilla();activar(true);}
+  else{activar(false);cambioOrig.apply(this,arguments);}
+};
+let guardada=null;try{guardada=localStorage.getItem('ipu_parte');}catch(e){}
+if(guardada==='__letra'){sel.value='letra';activar(true);}
+})();`;
+const conKaraoke=h=>{const i=h.toLowerCase().lastIndexOf('</body>');return i<0?h:h.slice(0,i)+'<script>'+KARAOKE_JS+'<\/script>'+h.slice(i)};
+let inAtril=false,culto=null;
+const atrilCache={};
+async function htmlAtril(s){
+ const k=s.atrilFile.html;if(atrilCache[k])return atrilCache[k];
+ const r=await fetch(urlDe(k,s.atrilFile));if(!r.ok)throw 0;
+ const h=conKaraoke(await r.text());atrilCache[k]=h;return h;
+}
 async function abrirAtril(id){
+ if(culto&&setDoc.ids.includes(id)){cultoIr(id);return}
  inAtril=true;
  document.body.innerHTML='<p style="padding:40px;text-align:center;font:16px Manrope,system-ui">Cargando atril…</p>';
  const until=Date.now()+20000;while(!ready&&Date.now()<until)await new Promise(r=>setTimeout(r,200));
  const s=byId(id);
  if(!s||!s.atrilFile||!s.atrilFile.html){document.body.innerHTML='<p style="padding:40px;text-align:center">Esta canción no tiene atril subido. <a href="#">Volver</a></p>';return}
+ // Si la canción está en el setlist, se abre con el panel del setlist al lado
+ if(setDoc.ids.includes(id)){cultoAbrir(id);return}
  try{
-  const r=await fetch(urlDe(s.atrilFile.html,s.atrilFile));if(!r.ok)throw 0;let h=await r.text();
+  let h=await htmlAtril(s);
   const back='<a href="#" onclick="location.hash=\'\';location.reload();return false" style="display:block;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;background:#000;color:#9fb0d6;font:600 13px system-ui;text-decoration:none">← Volver al repertorio</a>';
   h=h.replace(/<body([^>]*)>/i,m=>m+back);
   document.open();document.write(h);document.close();
  }catch(e){document.body.innerHTML='<p style="padding:40px;text-align:center">No se pudo abrir el atril. <a href="#">Volver</a></p>'}
+}
+
+// ---------- Modo setlist: atril con el panel del setlist al lado ----------
+const CULTO_CSS=`
+html,body{margin:0;height:100%;background:#000d2f;overflow:hidden}
+#culto{display:flex;height:100vh;height:100dvh;color:#f2f4fa;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#cset{width:300px;flex:none;display:flex;flex-direction:column;background:#06123a;border-right:1px solid #1d3470;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+#cset .ch{display:flex;align-items:center;gap:8px;padding:2px 4px 8px}
+#cset .ch img{width:30px;height:30px}
+#cset .ch b{flex:1;font-size:12px;letter-spacing:1.5px;color:#9fb0d6}
+#cset .cm{padding:0 4px 10px;font-size:13px;color:#9fb0d6;border-bottom:1px solid #1d3470;margin-bottom:8px}
+#cset .cm strong{display:block;color:#f2f4fa;font-size:15px}
+#clist{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
+.ci{display:grid;grid-template-columns:30px 1fr auto;gap:2px 8px;align-items:center;text-align:left;width:100%;font:inherit;color:inherit;background:#0a1a45;border:1px solid #1d3470;border-radius:12px;padding:9px 10px;cursor:pointer}
+.ci .n{grid-row:1/3;width:26px;height:26px;border-radius:8px;background:#0f2357;display:grid;place-items:center;font-size:12px;font-weight:800;color:#9fb0d6}
+.ci b{font-size:14px;line-height:1.25}
+.ci .k{font-size:12px;font-weight:800;color:#f5aa10;border:1px solid #f5aa1066;border-radius:6px;padding:1px 6px}
+.ci small{grid-column:2/4;font-size:12px;color:#9fb0d6;display:flex;justify-content:space-between;gap:6px}
+.ci small i{font-style:normal;font-weight:700}
+.ci.on{border-color:#f5aa10;box-shadow:0 0 0 1px #f5aa10 inset;background:#0f2357}
+.ci.on .n{background:#f5aa10;color:#0b0f1c}
+.ci.on small i{color:#f5aa10}
+.ci.sin{opacity:.55}
+.ci:focus-visible,#cset button:focus-visible,#ctop button:focus-visible{outline:2px solid #f7d160;outline-offset:2px}
+#cset .cnav{display:flex;gap:6px;margin-top:8px}
+#cset .cnav button,#ctop button{flex:1;font:inherit;font-size:14px;font-weight:700;color:#f2f4fa;background:#0f2357;border:1px solid #1d3470;border-radius:10px;padding:10px 6px;cursor:pointer;min-height:44px}
+#cset .cnav button:disabled,#ctop button:disabled{opacity:.4;cursor:default}
+#cset .cback{display:block;margin-top:8px;padding:8px 4px;color:#9fb0d6;font-size:13px;font-weight:600;text-decoration:none}
+#cmain{flex:1;min-width:0;display:flex;flex-direction:column}
+#ctop{display:none}
+#cfr{flex:1;width:100%;border:0;background:#000d2f}
+#cmsg{flex:1;display:grid;place-items:center;padding:30px;text-align:center;color:#9fb0d6}
+#cmsg a{color:#f5aa10}
+#cx,#cvelo{display:none}
+@media (max-width:899px){
+ #cset{position:fixed;inset:0 auto 0 0;z-index:20;width:min(86vw,320px);transform:translateX(-102%);transition:transform .2s;box-shadow:8px 0 24px #000a}
+ #culto.abierto #cset{transform:none}
+ #culto.abierto #cvelo{display:block;position:fixed;inset:0;z-index:19;background:#0008}
+ #cx{display:block;flex:none!important;font:inherit;color:#f2f4fa;background:#0f2357;border:1px solid #1d3470;border-radius:10px;padding:6px 12px;min-height:40px}
+ #ctop{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:#000;border-bottom:1px solid #1d3470}
+ #ctop button{flex:none;padding:6px 10px;min-height:40px}
+ #ctop span{flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+}`;
+function cultoAbrir(id){
+ inAtril=true;
+ document.head.insertAdjacentHTML('beforeend',`<style>${CULTO_CSS}</style>`);
+ document.body.innerHTML=`<div id="culto">
+ <aside id="cset" aria-label="Setlist">
+  <div class="ch"><img src="logo.png" alt=""><b>SETLIST</b><button id="cx" aria-label="Cerrar setlist">✕</button></div>
+  <div class="cm" id="cmeta"></div>
+  <div id="clist" role="list"></div>
+  <div class="cnav"><button id="cant">⏮ Anterior</button><button id="csig">Siguiente ⏭</button></div>
+  <a class="cback" href="#" id="cback">← Volver al repertorio</a>
+ </aside>
+ <div id="cvelo"></div>
+ <main id="cmain">
+  <div id="ctop"><button id="cmenu" aria-label="Ver setlist">☰ Setlist</button><span id="ctit"></span><button id="csig2" aria-label="Siguiente canción">⏭</button></div>
+  <div id="cmsg">Cargando atril…</div>
+ </main></div>`;
+ culto={id:null};
+ const abrirMenu=v=>$('#culto').classList.toggle('abierto',v);
+ $('#cmenu').onclick=()=>abrirMenu(true);$('#cx').onclick=$('#cvelo').onclick=()=>abrirMenu(false);
+ $('#cant').onclick=()=>cultoPaso(-1);$('#csig').onclick=$('#csig2').onclick=()=>cultoPaso(1);
+ $('#cback').onclick=e=>{e.preventDefault();location.hash='';location.reload()};
+ $('#clist').onclick=e=>{const b=e.target.closest('[data-cs]');if(!b)return;
+  const s=byId(b.dataset.cs);
+  if(s&&!(s.atrilFile&&s.atrilFile.html)&&safeUrl(s.atril)){window.open(s.atril,'_blank','noopener');return}
+  abrirMenu(false);cultoIr(b.dataset.cs)};
+ cultoIr(id);
+}
+function cultoPintar(){
+ if(!culto)return;
+ const ids=setDoc.ids.filter(byId),i=ids.indexOf(culto.id);
+ $('#cmeta').innerHTML=`<strong>${esc(setDoc.nombre||'Setlist')}</strong>${esc(setDoc.fecha||'')}${setDoc.fecha?' · ':''}${ids.length} ${ids.length===1?'tema':'temas'}`;
+ const prev=cultoVecino(-1),next=cultoVecino(1);
+$('#clist').innerHTML=ids.map((sid,k)=>{const s=byId(sid),tiene=!!(s.atrilFile&&s.atrilFile.html),ext=!tiene&&safeUrl(s.atril);
+  const est=sid===culto.id?'Actual':sid===next?'Siguiente':tiene?'':ext?'Link externo':'Sin atril';
+  return `<button class="ci${sid===culto.id?' on':''}${tiene||ext?'':' sin'}" role="listitem" data-cs="${esc(sid)}"${sid===culto.id?' aria-current="true"':''}${tiene||ext?'':' disabled'}>
+   <span class="n">${k+1}</span><b>${esc(s.titulo)}</b>${s.nota?`<span class="k">${esc(s.nota)}</span>`:'<span></span>'}
+   <small><span>${esc(s.autor||'')}</span><i>${est}</i></small></button>`}).join('')||'<p class="none">El setlist está vacío.</p>';
+ $('#cant').disabled=!prev;$('#csig').disabled=$('#csig2').disabled=!next;
+ const s=byId(culto.id);$('#ctit').textContent=s?`${i+1}/${ids.length} · ${s.titulo}`:'';
+ const on=$('#clist .on');if(on)on.scrollIntoView({block:'nearest'});
+}
+// Canción anterior/siguiente del setlist que tenga atril subido
+function cultoVecino(d){
+ const ids=setDoc.ids.filter(byId);let i=ids.indexOf(culto.id);
+ for(i+=d;i>=0&&i<ids.length;i+=d){const s=byId(ids[i]);if(s.atrilFile&&s.atrilFile.html)return ids[i]}
+ return null;
+}
+function cultoPaso(d){const id=cultoVecino(d);if(id)cultoIr(id)}
+async function cultoIr(id){
+ const s=byId(id);if(!s||!s.atrilFile||!s.atrilFile.html)return;
+ culto.id=id;history.replaceState(null,'','#atril-'+id);cultoPintar();
+ const main=$('#cmain'),viejo=main.querySelector('#cfr,#cmsg');
+ const msg=document.createElement('div');msg.id='cmsg';msg.textContent=`Cargando “${s.titulo}”…`;
+ viejo.replaceWith(msg); // al quitar el iframe anterior se detiene su audio
+ try{
+  const h=await htmlAtril(s);if(culto.id!==id)return;
+  const fr=document.createElement('iframe');fr.id='cfr';fr.title='Atril: '+s.titulo;fr.allow='autoplay';
+  fr.onload=()=>{try{const b=fr.contentDocument.getElementById('b_empezar');if(b&&!b.disabled)b.click()}catch(e){}};
+  fr.srcdoc=h;msg.replaceWith(fr);
+ }catch(e){if(culto.id===id)msg.innerHTML='No se pudo abrir el atril. <a href="#" onclick="location.reload();return false">Reintentar</a>'}
 }
 const atHash=()=>(location.hash.match(/^#atril-([\w-]+)$/)||[])[1];
 addEventListener('hashchange',()=>{const id=atHash();if(id)abrirAtril(id);else if(!document.getElementById('tb'))location.reload()});
@@ -734,7 +912,7 @@ render();
  if(!me.rol)$('#status').textContent='Solo lectura · toca “Entrar para editar” para hacer cambios.';
  if(atHash())abrirAtril(atHash());
  let th=null;const rh=()=>{clearTimeout(th);th=setTimeout(()=>{if(!inAtril&&!$('#htb').contains(document.activeElement)&&!$('#cdlg').open)loadHojas().then(()=>{if(view.startsWith('h:'))renderHoja()})},400)};
- let t=null;const re=()=>{clearTimeout(t);t=setTimeout(()=>{if(!inAtril&&!$('#tb').contains(document.activeElement))loadAll()},400)};
+ let t=null;const re=()=>{clearTimeout(t);t=setTimeout(()=>{if(culto)loadAll().then(cultoPintar);else if(!inAtril&&!$('#tb').contains(document.activeElement))loadAll()},400)};
  sb.channel('cambios').on('postgres_changes',{event:'*',schema:'public',table:'canciones'},re).on('postgres_changes',{event:'*',schema:'public',table:'setlist'},re).on('postgres_changes',{event:'*',schema:'public',table:'hojas'},rh).on('postgres_changes',{event:'*',schema:'public',table:'filas'},rh).subscribe();
 })();
 
