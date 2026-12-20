@@ -581,70 +581,9 @@ $('#atrilFile').addEventListener('change',async e=>{
 $('#upMig').onclick=async()=>{const b=$('#upMig');b.disabled=true;
  try{const n=await migrarAtriles(t=>$('#upProg').textContent=t);showAtrilBox(byId(editId));$('#upProg').textContent=`Listo: ${n} atril(es) movido(s) a Cloudflare ✓`}
  catch(err){$('#upProg').textContent='No se pudo mover: '+(err&&err.message||err)}b.disabled=false};
-// ---------- Vista "Solo letra (coros)": la letra completa tipo karaoke (se agrega a cada atril al abrirlo) ----------
-const KARAOKE_JS=`(function(){
-if(window.__ipuKaraoke||typeof D==='undefined'||!document.getElementById('sel_parte'))return;window.__ipuKaraoke=1;
-// Partituras (pentagrama y teclado) ocultas por ahora: la transcripción aún toma notas que no corresponden
-{const sl=document.getElementById('sel_parte');let quitada=false;
- [...sl.options].forEach(o=>{const p=o.value!==''&&D.partes&&D.partes[+o.value];if(p&&(p.tipo==='penta'||p.tipo==='teclado')){if(o.selected)quitada=true;o.remove();}});
- if(quitada){sl.value='';sl.onchange();}}
-if(!D.letra||!D.letra.length)return;
-const css=document.createElement('style');css.textContent=\`
-#karaoke{display:none;padding:6px 16px 40px;max-width:900px;margin:0 auto}
-body.kara #karaoke{display:block}
-body.kara #ahora,body.kara #grilla,body.kara #b_letra{display:none}
-#karaoke .ks{margin:22px 4px 6px;font-weight:800;font-size:13px;letter-spacing:.6px;text-transform:uppercase;display:flex;align-items:center;gap:8px;color:var(--txt2)}
-#karaoke .ks b{width:10px;height:10px;border-radius:3px;display:inline-block}
-#karaoke .kl{font-size:calc(26px*var(--esc));line-height:1.35;font-weight:600;padding:8px 12px;border-radius:14px;color:#c4cfe9;cursor:pointer;transition:opacity .2s,background .2s}
-#karaoke .kl.ya{opacity:.4}
-#karaoke .kl.act{background:var(--panel);box-shadow:0 0 0 1px var(--borde) inset;color:#7d8db5;font-size:calc(31px*var(--esc));font-weight:800}
-#karaoke .kl.act span.ya{color:var(--txt)}
-#karaoke .kl.act span.dicha{color:var(--oro2)}
-#karaoke .kl.prox{color:var(--txt)}
-#karaoke .kfin{text-align:center;color:var(--txt2);font-size:13px;margin-top:26px}
-@media (max-width:600px){#karaoke .kl{font-size:calc(22px*var(--esc))}#karaoke .kl.act{font-size:calc(26px*var(--esc))}}\`;
-document.head.appendChild(css);
-const box=document.createElement('div');box.id='karaoke';
-const g=document.getElementById('grilla');g.parentNode.insertBefore(box,g);
-let secPrev=null;const filas=[];
-D.letra.forEach((ln,k)=>{
-  const s=seccionEn(ln.i+0.05);
-  if(s&&s!==secPrev){const h=document.createElement('div');h.className='ks';h.innerHTML='<b style="background:'+color(s)+'"></b>';h.appendChild(document.createTextNode(s.n));box.appendChild(h);secPrev=s;}
-  const d=document.createElement('div');d.className='kl';
-  ln.p.forEach(p=>{const e=document.createElement('span');e.textContent=p[2];d.appendChild(e);});
-  // separa palabras que vienen pegadas
-  [...d.children].forEach((e,j,a)=>{if(j<a.length-1&&!/\\s$/.test(e.textContent)&&!/^\\s/.test(a[j+1].textContent))e.textContent+=' ';});
-  d.onclick=()=>irA(Math.max(0,ln.i-0.4));
-  box.appendChild(d);filas.push(d);
-});
-const fin=document.createElement('div');fin.className='kfin';fin.textContent='Fin de la letra';box.appendChild(fin);
-let on=false,act=-2;
-function lineaEn(t){let k=-1;for(let j=0;j<D.letra.length;j++){if(D.letra[j].i-0.6<=t)k=j;else break;}return k;}
-function kPintar(){
-  const t=ahora(),k=lineaEn(t);
-  if(k!==act){
-    filas.forEach((f,j)=>{f.classList.toggle('ya',j<k);f.classList.toggle('act',j===k);f.classList.toggle('prox',j===k+1);
-      if(j!==k)[...f.children].forEach(e=>e.className='');});
-    act=k;const f=filas[Math.max(0,k)];
-    if(f&&seguir){const alto=document.getElementById('fijo').getBoundingClientRect().bottom,r=f.getBoundingClientRect();
-      window.scrollBy({top:r.top-alto-Math.max(40,(innerHeight-alto-170)*0.3),behavior:tocando?'smooth':'auto'});}
-  }
-  if(k>=0){const ln=D.letra[k];[...filas[k].children].forEach((e,j)=>{const p=ln.p[j];e.className=(p[0]<=t&&t<p[1])?'dicha':(p[1]<=t?'ya':'');});}
-}
-const pintarOrig=pintar;
-pintar=function(){const sg=seguir;if(on)seguir=false;/* la grilla está oculta: que no mueva la pantalla */try{pintarOrig.apply(this,arguments);}finally{seguir=sg;}if(on)kPintar();};
-const sel=document.getElementById('sel_parte');
-const o=document.createElement('option');o.value='letra';o.textContent='Solo letra (coros)';sel.insertBefore(o,sel.options[1]||null);
-function activar(v){on=v;document.body.classList.toggle('kara',v);act=-2;if(v){kPintar();}}
-const cambioOrig=sel.onchange;
-sel.onchange=function(){
-  if(sel.value==='letra'){parte=null;try{mezclaDeParte();}catch(e){}try{localStorage.setItem('ipu_parte','__letra');}catch(e){}grilla();activar(true);}
-  else{activar(false);cambioOrig.apply(this,arguments);}
-};
-let guardada=null;try{guardada=localStorage.getItem('ipu_parte');}catch(e){}
-if(guardada==='__letra'){sel.value='letra';activar(true);}
-})();`;
-const conKaraoke=h=>{const i=h.toLowerCase().lastIndexOf('</body>');return i<0?h:h.slice(0,i)+'<script>'+KARAOKE_JS+'<\/script>'+h.slice(i)};
+// ---------- Vistas de letra ("Solo letra (coros)" y "Letra con acordes") y partituras ocultas: karaoke.js ----------
+const KARAOKE_SRC=new URL('karaoke.js?v=2',location.href).href;
+const conKaraoke=h=>{const i=h.toLowerCase().lastIndexOf('</body>');return i<0?h:h.slice(0,i)+'<script src="'+KARAOKE_SRC+'"><\/script>'+h.slice(i)};
 let inAtril=false,culto=null;
 const atrilCache={};
 async function htmlAtril(s){
