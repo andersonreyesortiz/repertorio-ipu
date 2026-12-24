@@ -74,7 +74,7 @@ a.atril{display:inline-flex;align-items:center;gap:6px;background:var(--acc);col
 .c .a{font-size:13px;color:var(--mute)}
 .c .f{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .c select{min-height:36px;padding:4px 8px;font-size:13px;margin-left:auto}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .panel h2{margin:0 0 4px;font-size:20px}
 .panel p.m{margin:0 0 12px;color:var(--mute);font-size:14px}
@@ -136,7 +136,9 @@ dialog label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut
 .prog div.b{height:14px;background:var(--bg);border-radius:99px;overflow:hidden}
 .prog div.b i{display:block;height:100%}
 .pl{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.pl b{flex:1}
+.pl b{flex:1;overflow-wrap:anywhere}
+.pl .tag,.pl .ic{flex:none}
+.pl .mb{flex:1;display:grid;gap:4px;justify-items:start}
 fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;margin:0}
 legend{font-size:13px;font-weight:800;color:var(--mute);padding:0 4px}
 .upl input{padding:8px;font-size:14px}
@@ -814,7 +816,7 @@ async function loadHojas(){
 async function loadMembers(){
  const {data,error}=await sb.from('miembros').select('*').order('email');
  if(error){$('#mlist').textContent=error.message;return}
- $('#mlist').innerHTML=data.map(m=>`<div class="pl"><b>${esc(m.email)}</b><span class="tag ${m.rol==='editor'?'ADORACIÓN':'LISTA'}">${m.rol==='editor'?'Editor':'Músico'}</span>${isEd()&&m.email!==me.email?`<button class="ic" data-mdel="${esc(m.email)}" aria-label="Quitar">✕</button>`:''}</div>`).join('');
+ $('#mlist').innerHTML=data.map(m=>`<div class="pl"><div class="mb"><b>${esc(m.email)}</b><span class="tag ${m.rol==='editor'?'ADORACIÓN':'LISTA'}">${m.rol==='editor'?'Editor':'Músico'}</span></div>${isEd()&&m.email!==me.email?`<button class="ic" data-mdel="${esc(m.email)}" aria-label="Quitar">✕</button>`:''}</div>`).join('');
 }
 $('#madd').addEventListener('submit',async e=>{e.preventDefault();if(!isEd())return;
  const email=$('#memail').value.trim().toLowerCase(),rol=$('#mrol').value;if(!email)return;
