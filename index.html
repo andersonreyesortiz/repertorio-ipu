@@ -848,6 +848,15 @@ async function verGoogle(){
  try{const r=await fetch(C.SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:C.SUPABASE_ANON_KEY}});googleOn=r.ok&&(await r.json()).external?.google===true}catch(e){}
  if(googleOn)$('#maddtxt').textContent='Escribe el correo de su cuenta de Google. Luego envíale la invitación por WhatsApp para que entre con esa cuenta.';
 }
+// Supabase devuelve los errores de entrada en la dirección (# o ?), en inglés; aquí se explican en español.
+function errorDeEntrada(){
+ const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search),v=k=>h.get(k)||q.get(k)||'';
+ if(!v('error')&&!v('error_description'))return '';
+ console.warn('Error al entrar:',v('error'),v('error_code'),v('error_description'));
+ if(v('error_code')==='otp_expired')return 'Ese enlace ya venció o ya se usó. Pide uno nuevo.';
+ if(v('error')==='access_denied')return 'No se completó la entrada. Si la cancelaste, puedes intentarlo de nuevo.';
+ return 'No se pudo confirmar tu cuenta. Inténtalo de nuevo y, si sigue fallando, avísale al director.';
+}
 function gate(msg,form){$('#gate').hidden=false;$('#gmsg').textContent=msg;$('#glogin').hidden=!form;$('#ggoogle').hidden=$('#goo').hidden=!(form&&googleOn)}
 $('#ggoogle').onclick=async()=>{
  const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});
@@ -863,7 +872,7 @@ render();
 (async()=>{
  if(!sb){gate('Falta configurar Supabase en config.js.',false);$('#status').textContent='Sin configurar';return}
  $('#gclose').onclick=()=>{$('#gate').hidden=true};
- const errLogin=new URLSearchParams(location.hash.slice(1)).get('error_description')||new URLSearchParams(location.search).get('error_description');
+ const errLogin=errorDeEntrada();
  const google=verGoogle();
  $('#entrar').onclick=async()=>{await google;gate(googleOn?'Entra con la cuenta de Google que registró el director.':'Ingresa tu correo y te enviamos un enlace para entrar a editar.',true)};
  const {data:{session}}=await sb.auth.getSession();
@@ -875,7 +884,7 @@ render();
   else{gate(`Entraste como ${me.email}, pero aún no eres parte de la banda. Pídele al director que te agregue. Mientras tanto puedes ver todo.`,false);$('#gsalir').hidden=false}
  }
  document.body.classList.toggle('editor',isEd());document.body.classList.toggle('ro',!me.rol);
- if(errLogin&&!session){history.replaceState(null,'',location.pathname);await google;gate('No se pudo entrar: '+errLogin,true)}
+ if(errLogin&&!session){history.replaceState(null,'',location.pathname);await google;gate(errLogin,true)}
  await loadAll();if(me.rol){await google;loadMembers()}await loadHojas();
  if(!me.rol)$('#status').textContent='Solo lectura · toca “Entrar para editar” para hacer cambios.';
  if(atHash())abrirAtril(atHash());
