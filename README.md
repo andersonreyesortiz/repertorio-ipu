@@ -23,6 +23,24 @@ Funciona en cualquier navegador (celular o computadora) en
    que entra queda como editor.** Después, en la pestaña *Banda*, agregas los correos de los
    músicos.
 
+## Entrar con Google e invitaciones
+
+El correo incluido en Supabase solo llega a miembros de la organización de Supabase, así que los
+músicos entran con Google:
+
+1. **Google Cloud** → *Google Auth Platform*: audiencia *External*, publicada (*In production*), permisos
+   `openid`, `email` y `profile`. Crear un cliente *Web application* con origen
+   `https://andersonreyesortiz.github.io` y URI de redirección
+   `https://vpfimdrtnrxejismabzg.supabase.co/auth/v1/callback`.
+2. **Supabase** → *Authentication* → *Sign In / Providers* → *Google*: activar y pegar el Client ID y el
+   Client Secret. El secreto va solo ahí, nunca en este repositorio.
+
+La app consulta `/auth/v1/settings` y muestra **Entrar con Google** solo cuando el proveedor está activo.
+El correo de la cuenta de Google debe ser el mismo que se agregó en *Banda*. Los botones de invitar
+abren WhatsApp con el mensaje escrito; la app no envía nada por su cuenta.
+
+No desactivar el proveedor *Email*: IPU_Stems lo usa en "Publicar en el ERP".
+
 ## Roles
 
 | Rol | Puede |
@@ -43,7 +61,7 @@ se guarda por separado, así que un atril de 85 MB sí entra). Un medley largo o
 
 - Supabase pausa los proyectos gratis tras ~1 semana sin uso; se reactiva desde el panel.
 - El correo de inicio de sesión del plan gratis tiene un límite de envíos por hora.
-  Si la banda crece, se puede activar inicio con Google o un SMTP propio.
+  Para los músicos se usa Google (ver arriba); la alternativa es un SMTP propio.
 
 ## Atriles en Cloudflare R2 (desde dic. 2026)
 Los atriles (MP3 de cada pista + atril.txt) se guardan en el bucket R2 `atriles-ipu` de Cloudflare (10 GB gratis).
