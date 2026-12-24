@@ -28,7 +28,8 @@ Funciona en cualquier navegador (celular o computadora) en
 El correo incluido en Supabase solo llega a miembros de la organización de Supabase, así que los
 músicos entran con Google:
 
-1. **Google Cloud** → *Google Auth Platform*: audiencia *External*, publicada (*In production*), permisos
+1. **Google Cloud** (proyecto `repertorio-ipu`) → *Google Auth Platform*: en *Branding*, página principal y
+   `privacidad.html` como política de privacidad; audiencia *External*, publicada (*In production*), permisos
    `openid`, `email` y `profile`. Crear un cliente *Web application* con origen
    `https://andersonreyesortiz.github.io` y URI de redirección
    `https://vpfimdrtnrxejismabzg.supabase.co/auth/v1/callback`.
