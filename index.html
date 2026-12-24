@@ -146,6 +146,12 @@ legend{font-size:13px;font-weight:800;color:var(--mute);padding:0 4px}
 #gate{position:fixed;inset:0;background:var(--brand);display:grid;place-items:center;padding:16px;z-index:40}
 .gcard{background:var(--card);border-radius:16px;padding:24px;width:min(420px,100%);display:grid;gap:12px}
 .gcard h2{margin:0}.gcard form{display:grid;gap:8px}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #747775}.gbtn svg{flex:none}
+.goo{margin:0;text-align:center;font-size:13px;color:var(--mute)}
+.wa{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);font-size:14px}
+.btn.wa.p{color:#fff}.pl .wa{flex:none;padding:8px 12px}
+#ginvita{display:grid;gap:8px;margin-top:12px}#ginvita p{margin:0}
+.gbtn[hidden],.goo[hidden],#ginvita[hidden]{display:none}
 body:not(.editor) .only-ed{display:none}
 body.ro .only-mem,body.ro [data-ed],body.ro .set,body.ro #quick,body.ro #sclear,body.ro #upBox,body.ro #madd{display:none!important}
 body:not(.ro) .only-ro{display:none}
@@ -241,13 +247,16 @@ body:not(.ro) .only-ro{display:none}
  <section id="v-banda" hidden>
   <div class="grid2">
    <div class="panel"><h2>Miembros de la banda</h2><p class="m">Solo estas personas pueden entrar. Los editores suben atriles y administran la banda.</p><div id="mlist"></div></div>
-   <div class="panel only-ed"><h2>Agregar miembro</h2><p class="m">Escribe su correo. Luego esa persona entra con un enlace que le llega a ese correo.</p>
-    <form id="madd" style="display:grid;gap:8px"><input id="memail" type="email" placeholder="correo@ejemplo.com" required aria-label="Correo"><select id="mrol" aria-label="Rol"><option value="musico">Músico (ve y edita canciones)</option><option value="editor">Editor (además sube atriles y agrega miembros)</option></select><button class="btn p">Agregar</button></form></div>
+   <div class="panel only-ed"><h2>Agregar miembro</h2><p class="m"><span id="maddtxt">Escribe su correo. Luego esa persona entra con un enlace que le llega a ese correo.</span></p>
+    <form id="madd" style="display:grid;gap:8px"><input id="memail" type="email" placeholder="correo@ejemplo.com" required aria-label="Correo"><select id="mrol" aria-label="Rol"><option value="musico">Músico (ve y edita canciones)</option><option value="editor">Editor (además sube atriles y agrega miembros)</option></select><button class="btn p">Agregar</button></form>
+    <div id="ginvita" hidden><p class="m" role="status"></p><a class="btn p wa" target="_blank" rel="noopener">Enviar invitación por WhatsApp</a></div></div>
    <div class="panel"><h2>Tu sesión</h2><p class="m" id="yo"></p><button class="btn" id="salir">Cerrar sesión</button></div>
   </div>
  </section>
 </main>
 <div id="gate" hidden><div class="gcard"><img src="logo.png" alt="IPU" width="72" height="72" style="justify-self:center;border-radius:50%"><h2>Repertorio IPU</h2><p id="gmsg"></p>
+ <button class="btn gbtn" id="ggoogle" type="button" hidden><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Entrar con Google</button>
+ <p class="goo" id="goo" hidden>o con un enlace al correo</p>
  <form id="glogin" hidden><input id="gemail" type="email" placeholder="tu correo" required aria-label="Correo"><button class="btn p">Enviar enlace</button></form>
  <button class="btn" id="gsalir" hidden onclick="document.getElementById('salir').click()">Usar otro correo</button>
  <button class="btn" id="gclose" type="button">Seguir solo viendo</button></div></div>
@@ -813,21 +822,35 @@ async function loadHojas(){
 }
 
 // ---------- Banda (miembros) ----------
+// Abre WhatsApp con la invitación escrita; quien invita elige el contacto y la envía.
+function waUrl(email){
+ const app=location.origin+location.pathname;
+ return 'https://wa.me/?text='+encodeURIComponent('¡Hola! Te invito al Repertorio IPU, la app con las canciones, el setlist y los atriles de la banda:\n'+app
+  +(googleOn?`\n\nPara hacer cambios, toca “Entrar para editar” y luego “Entrar con Google” con tu cuenta ${email}.`:'\n\nPuedes ver todo sin crear una cuenta.'))}
 async function loadMembers(){
  const {data,error}=await sb.from('miembros').select('*').order('email');
  if(error){$('#mlist').textContent=error.message;return}
- $('#mlist').innerHTML=data.map(m=>`<div class="pl"><div class="mb"><b>${esc(m.email)}</b><span class="tag ${m.rol==='editor'?'ADORACIÓN':'LISTA'}">${m.rol==='editor'?'Editor':'Músico'}</span></div>${isEd()&&m.email!==me.email?`<button class="ic" data-mdel="${esc(m.email)}" aria-label="Quitar">✕</button>`:''}</div>`).join('');
+ $('#mlist').innerHTML=data.map(m=>`<div class="pl"><div class="mb"><b>${esc(m.email)}</b><span class="tag ${m.rol==='editor'?'ADORACIÓN':'LISTA'}">${m.rol==='editor'?'Editor':'Músico'}</span></div>${isEd()&&m.email!==me.email?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waUrl(m.email))}" aria-label="Invitar a ${esc(m.email)} por WhatsApp">Invitar</a><button class="ic" data-mdel="${esc(m.email)}" aria-label="Quitar">✕</button>`:''}</div>`).join('');
 }
 $('#madd').addEventListener('submit',async e=>{e.preventDefault();if(!isEd())return;
  const email=$('#memail').value.trim().toLowerCase(),rol=$('#mrol').value;if(!email)return;
  const {error}=await sb.from('miembros').upsert({email,rol});if(error)return toast('No se pudo agregar: '+error.message);
- $('#memail').value='';toast('Miembro agregado');loadMembers()});
+ $('#memail').value='';toast('Miembro agregado');
+ $('#ginvita p').textContent=`${email} ya tiene permiso. La app no le avisa: envíale tú la invitación.`;$('#ginvita a').href=waUrl(email);$('#ginvita').hidden=false;loadMembers()});
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-mdel]');if(!t)return;
  if(t.dataset.c!=='1'){t.dataset.c='1';t.textContent='¿Quitar?';return}
- const {error}=await sb.from('miembros').delete().eq('email',t.dataset.mdel);if(error)return toast(error.message);loadMembers()});
+ const {error}=await sb.from('miembros').delete().eq('email',t.dataset.mdel);if(error)return toast(error.message);$('#ginvita').hidden=true;loadMembers()});
 
 // ---------- Inicio de sesión ----------
-function gate(msg,form){$('#gate').hidden=false;$('#gmsg').textContent=msg;$('#glogin').hidden=!form}
+let googleOn=false; // el botón de Google solo aparece si el proveedor está activo en Supabase
+async function verGoogle(){
+ try{const r=await fetch(C.SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:C.SUPABASE_ANON_KEY}});googleOn=r.ok&&(await r.json()).external?.google===true}catch(e){}
+ if(googleOn)$('#maddtxt').textContent='Escribe el correo de su cuenta de Google. Luego envíale la invitación por WhatsApp para que entre con esa cuenta.';
+}
+function gate(msg,form){$('#gate').hidden=false;$('#gmsg').textContent=msg;$('#glogin').hidden=!form;$('#ggoogle').hidden=$('#goo').hidden=!(form&&googleOn)}
+$('#ggoogle').onclick=async()=>{
+ const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});
+ if(error)$('#gmsg').textContent='No se pudo entrar con Google: '+error.message};
 $('#glogin').addEventListener('submit',async e=>{e.preventDefault();
  const email=$('#gemail').value.trim();if(!email)return;
  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
@@ -839,7 +862,9 @@ render();
 (async()=>{
  if(!sb){gate('Falta configurar Supabase en config.js.',false);$('#status').textContent='Sin configurar';return}
  $('#gclose').onclick=()=>{$('#gate').hidden=true};
- $('#entrar').onclick=()=>gate('Ingresa tu correo y te enviamos un enlace para entrar a editar.',true);
+ const errLogin=new URLSearchParams(location.hash.slice(1)).get('error_description')||new URLSearchParams(location.search).get('error_description');
+ const google=verGoogle();
+ $('#entrar').onclick=async()=>{await google;gate(googleOn?'Entra con la cuenta de Google que registró el director.':'Ingresa tu correo y te enviamos un enlace para entrar a editar.',true)};
  const {data:{session}}=await sb.auth.getSession();
  sb.auth.onAuthStateChange((ev,s)=>{if(s&&!session)location.reload()});
  if(session){
@@ -849,7 +874,8 @@ render();
   else{gate(`Entraste como ${me.email}, pero aún no eres parte de la banda. Pídele al director que te agregue. Mientras tanto puedes ver todo.`,false);$('#gsalir').hidden=false}
  }
  document.body.classList.toggle('editor',isEd());document.body.classList.toggle('ro',!me.rol);
- await loadAll();if(me.rol)loadMembers();await loadHojas();
+ if(errLogin&&!session){history.replaceState(null,'',location.pathname);await google;gate('No se pudo entrar: '+errLogin,true)}
+ await loadAll();if(me.rol){await google;loadMembers()}await loadHojas();
  if(!me.rol)$('#status').textContent='Solo lectura · toca “Entrar para editar” para hacer cambios.';
  if(atHash())abrirAtril(atHash());
  let th=null;const rh=()=>{clearTimeout(th);th=setTimeout(()=>{if(!inAtril&&!$('#htb').contains(document.activeElement)&&!$('#cdlg').open)loadHojas().then(()=>{if(view.startsWith('h:'))renderHoja()})},400)};
