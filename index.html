@@ -595,13 +595,15 @@ $('#upMig').onclick=async()=>{const b=$('#upMig');b.disabled=true;
  catch(err){$('#upProg').textContent='No se pudo mover: '+(err&&err.message||err)}b.disabled=false};
 // ---------- Vistas de letra ("Solo letra (coros)" y "Letra con acordes") y partituras ocultas: karaoke.js ----------
 const KARAOKE_SRC=new URL('karaoke.js?v=4',location.href).href;
-const conKaraoke=h=>{const i=h.toLowerCase().lastIndexOf('</body>');return i<0?h:h.slice(0,i)+'<script src="'+KARAOKE_SRC+'"><\/script>'+h.slice(i)};
+// ---------- Vista "Guitarra (mástil)": guitarra.js (usa guitarra.webp) ----------
+const GUITARRA_SRC=new URL('guitarra.js?v=1',location.href).href;
+const conVistas=h=>{const i=h.toLowerCase().lastIndexOf('</body>');return i<0?h:h.slice(0,i)+'<script src="'+KARAOKE_SRC+'"><\/script><script src="'+GUITARRA_SRC+'"><\/script>'+h.slice(i)};
 let inAtril=false,culto=null;
 const atrilCache={};
 async function htmlAtril(s){
  const k=s.atrilFile.html;if(atrilCache[k])return atrilCache[k];
  const r=await fetch(urlDe(k,s.atrilFile));if(!r.ok)throw 0;
- const h=conKaraoke(await r.text());atrilCache[k]=h;return h;
+ const h=conVistas(await r.text());atrilCache[k]=h;return h;
 }
 async function abrirAtril(id){
  if(culto&&setDoc.ids.includes(id)){cultoIr(id);return}
